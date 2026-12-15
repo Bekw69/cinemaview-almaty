@@ -1,0 +1,41 @@
+# Secrets and machine-specific configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Java
+.gradle/
+build/
+target/
+*.class
+hs_err_pid*
+
+# JavaScript
+node_modules/
+.next/
+out/
+dist/
+*.tsbuildinfo
+
+# Tests and reports
+coverage/
+playwright-report/
+test-results/
+
+# Local runtime data
+*.log
+.local/
+data/
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Blender working copies
+*.blend1
+*.blend2
