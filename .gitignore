@@ -25,6 +25,7 @@ playwright-report/
 test-results/
 
 # Local runtime data
+__pycache__/
 *.log
 .local/
 data/

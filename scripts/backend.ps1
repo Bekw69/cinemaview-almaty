@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('run', 'test')]
+    [ValidateSet('run', 'test', 'api', 'worker')]
     [string]$Action = 'run',
     [ValidateRange(1024, 65535)]
     [int]$Port = 8080
@@ -30,7 +30,7 @@ try {
         throw 'Start Docker Desktop and wait until its engine is ready.'
     }
 
-    if ($Action -eq 'run') {
+    if ($Action -ne 'test') {
         $taskEnvFile = Join-Path $taskRoot '.env'
         if (-not (Test-Path -LiteralPath $taskEnvFile)) {
             $taskPassword = [Guid]::NewGuid().ToString('N')
@@ -38,9 +38,9 @@ try {
             [IO.File]::WriteAllText($taskEnvFile, $taskConfiguration, (New-Object Text.UTF8Encoding($false)))
             Write-Host 'Created ignored .env with a random local database password.'
         }
-        & docker compose up -d --wait postgres
+        & docker compose up -d --wait postgres kafka
         if ($LASTEXITCODE -ne 0) {
-            throw 'PostgreSQL did not become ready. Check docker compose logs postgres.'
+            throw 'Check docker compose logs postgres kafka.'
         }
     }
 
@@ -48,6 +48,10 @@ try {
     try {
         if ($Action -eq 'test') {
             & .\mvnw.cmd -B test
+        } elseif ($Action -eq 'worker') {
+            & .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local,worker"
+        } elseif ($Action -eq 'api') {
+            & .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local,api" "-Dspring-boot.run.arguments=--server.port=$Port"
         } else {
             & .\mvnw.cmd spring-boot:run "-Dspring-boot.run.arguments=--server.port=$Port"
         }

@@ -29,5 +29,5 @@ jobs:
           java-version: '21'
           cache: maven
           cache-dependency-path: backend/pom.xml
-      - name: Integration tests against PostgreSQL
+      - name: Booking tests with PostgreSQL and Kafka
         run: sh ./mvnw -B verify
