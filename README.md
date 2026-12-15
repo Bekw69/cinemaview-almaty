@@ -76,6 +76,7 @@ Testcontainers создаёт отдельную временную БД. Лок
 - [Правила бронирования и 3D](docs/booking-flow.md)
 - [Этапы разработки и критерии готовности](docs/roadmap.md)
 - [Объяснение первой части](docs/learning/01-backend.md)
+- [Сверка с требованиями экзамена](docs/requirements-audit.md)
 
 ## Следующий этап
 
