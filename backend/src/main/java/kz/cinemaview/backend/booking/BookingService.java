@@ -16,6 +16,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.*;
 
 @Service
@@ -31,7 +32,11 @@ public class BookingService {
             OffsetDateTime expiresAt,
             List<UUID> seatIds,
             long totalKzt,
-            List<Ticket> tickets) {}
+            List<Ticket> tickets) {
+        public View {
+            expiresAt = expiresAt.withOffsetSameInstant(ZoneOffset.UTC);
+        }
+    }
 
     private final DSLContext db;
     private final ObjectMapper json;
@@ -106,6 +111,15 @@ public class BookingService {
                         show);
         if (session == null)
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "SHOWTIME_NOT_FOUND");
+        // Serialize quota checks across all API instances. A fresh READ COMMITTED
+        // statement after the lock sees the previous request's committed hold.
+        db.fetch("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", user);
+        int active = db.fetchSingle("""
+                SELECT count(*) FROM bookings b JOIN booking_items i ON i.booking_id=b.id
+                WHERE b.owner_hash=? AND b.status='HELD' AND b.expires_at>now()
+                """, user).get(0, Integer.class);
+        if (active + seats.size() > 10)
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "HOLD_LIMIT");
         lockSeats(show, seats, null);
         UUID id = UUID.randomUUID();
         OffsetDateTime now = clock();

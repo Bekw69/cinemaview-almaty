@@ -17,7 +17,11 @@ public class SeatUpdates {
             new ConcurrentHashMap<>();
 
     private static class Client {
-        final SseEmitter emitter = new SseEmitter(120000L);
+        final SseEmitter emitter;
+
+        Client(SseEmitter emitter) {
+            this.emitter = emitter;
+        }
         CatalogViews.SeatMap last;
         long heartbeat;
     }
@@ -26,18 +30,22 @@ public class SeatUpdates {
         this.catalog = catalog;
     }
 
+    SseEmitter newEmitter() {
+        return new SseEmitter(120000L);
+    }
+
+    private void remove(UUID id, Client client) {
+        streams.computeIfPresent(id, (key, clients) -> {
+            clients.remove(client);
+            return clients.isEmpty() ? null : clients;
+        });
+    }
+
     @GetMapping(value = "/api/showtimes/{id}/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter subscribe(@PathVariable UUID id) throws IOException {
-        var client = new Client();
+        var client = new Client(newEmitter());
         send(client, catalog.seatMap(id));
-        Runnable cleanup =
-                () ->
-                        streams.computeIfPresent(
-                                id,
-                                (k, list) -> {
-                                    list.remove(client);
-                                    return list.isEmpty() ? null : list;
-                                });
+        Runnable cleanup = () -> remove(id, client);
         client.emitter.onCompletion(cleanup);
         client.emitter.onTimeout(cleanup);
         client.emitter.onError(e -> cleanup.run());
@@ -60,14 +68,22 @@ public class SeatUpdates {
                     try {
                         map = catalog.seatMap(id);
                     } catch (RuntimeException e) {
-                        clients.forEach(c -> c.emitter.complete());
+                        for (Client client : clients) {
+                            remove(id, client);
+                            try {
+                                client.emitter.complete();
+                            } catch (IllegalStateException alreadyClosed) {
+                                // A concurrent disconnect already completed the servlet request.
+                            }
+                        }
                         return;
                     }
                     for (Client client : clients) {
                         try {
                             send(client, map);
                         } catch (IOException | IllegalStateException e) {
-                            client.emitter.complete();
+                            // The servlet container owns completion after a failed write.
+                            remove(id, client);
                         }
                     }
                 });

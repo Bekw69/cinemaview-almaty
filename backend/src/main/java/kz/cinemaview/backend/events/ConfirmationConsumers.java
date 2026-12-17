@@ -4,6 +4,7 @@ import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.jooq.DSLContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.kafka.annotation.KafkaListener;
+import org.springframework.kafka.listener.ConsumerAwareRecordRecoverer;
 import org.springframework.kafka.listener.DefaultErrorHandler;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,8 +26,18 @@ public class ConfirmationConsumers {
 
     @Bean
     DefaultErrorHandler consumerRetries() {
-        // Keep offsets on transient store failures, even during prolonged downtime.
-        return new DefaultErrorHandler(new FixedBackOff(2000L, FixedBackOff.UNLIMITED_ATTEMPTS));
+        // Recovery runs after rollback. If quarantine storage is unavailable,
+        // let the write throw so Kafka cannot advance the offset and lose a sale.
+        ConsumerAwareRecordRecoverer recover = (record, consumer, failure) -> {
+            String group = consumer.groupMetadata().groupId();
+            String name = switch (group) {
+                case "cinemaview-tickets-v1" -> "tickets";
+                case "cinemaview-sales-v1" -> "sales";
+                default -> group;
+            };
+            quarantine(name, record, "RETRIES_EXHAUSTED");
+        };
+        return new DefaultErrorHandler(recover, new FixedBackOff(1000L, 3));
     }
 
     @KafkaListener(
@@ -93,7 +104,7 @@ public class ConfirmationConsumers {
     }
 
     private Confirmation quarantine(
-            String group, ConsumerRecord<String, String> record, String reason) {
+            String group, ConsumerRecord<?, ?> record, String reason) {
         db.execute(
                 """
                 INSERT INTO failed_events(consumer_name,topic,partition_no,offset_no,payload,reason)
@@ -103,7 +114,7 @@ public class ConfirmationConsumers {
                 record.topic(),
                 record.partition(),
                 record.offset(),
-                record.value(),
+                Objects.toString(record.value(), null),
                 reason);
         return null;
     }

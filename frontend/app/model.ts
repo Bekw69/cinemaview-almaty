@@ -170,6 +170,7 @@ export async function send(cmd: Command): Promise<Booking> {
   throw new Error("UNKNOWN");
 }
 export const messages: Record<string, string> = {
+  HOLD_LIMIT: "You can hold up to 10 seats across all shows. Check My tickets.",
   SEAT_TAKEN: "Место уже заняли. Выберите другое свободное кресло.",
   STALE_VERSION: "Заказ изменён в другой вкладке. Проверьте актуальные места.",
   BOOKING_EXPIRED: "Время брони истекло. Выберите места заново.",

@@ -197,6 +197,55 @@ SELECT 1 FROM outbox WHERE booking_id=? AND sent_at IS NULL AND attempts>0
                                         .hasSize(1));
     }
 
+    @Test
+    void concurrentOrdersCannotExceedTenActiveSeatsAndCancelRestoresQuota() throws Exception {
+        try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
+            var a = pool.submit(() -> create(owner, UUID.randomUUID(), seats.subList(0, 6)));
+            var b = pool.submit(() -> create(owner, UUID.randomUUID(), seats.subList(6, 12)));
+            var one = a.get(15, TimeUnit.SECONDS);
+            var two = b.get(15, TimeUnit.SECONDS);
+            assertThat(List.of(one.statusCode(), two.statusCode())).containsExactlyInAnyOrder(201, 429);
+            var winner = view(one.statusCode() == 201 ? one : two, 201);
+            assertThat(request("POST", "bookings/" + winner.id() + "/cancel", owner,
+                    UUID.randomUUID(), Map.of("version", winner.version())).statusCode()).isEqualTo(200);
+            assertThat(create(owner, UUID.randomUUID(), seats.subList(0, 10)).statusCode()).isEqualTo(201);
+        }
+    }
+
+    @Test
+    void sameKeyReplaysExactBodyInUtcEvenAtQuota() throws Exception {
+        var key = UUID.randomUUID();
+        var selected = seats.subList(0, 10);
+        var first = create(owner, key, selected);
+        assertThat(first.statusCode()).isEqualTo(201);
+        assertThat((String) JsonPath.read(first.body(), "$.expiresAt")).endsWith("Z");
+        assertThat(create(owner, key, selected).body()).isEqualTo(first.body());
+    }
+
+    @Test
+    void persistentTicketErrorIsQuarantinedAndNextEventFlows() throws Exception {
+        var held = hold(0);
+        // Testcontainers only. Fail precisely this order, including all redeliveries.
+        sql.execute("ALTER TABLE tickets ADD CONSTRAINT test_ticket_failure "
+                + "CHECK (booking_id <> '" + held.id() + "') NOT VALID");
+        try {
+            var paid = view(request("POST", "bookings/" + held.id() + "/confirm", owner,
+                    UUID.randomUUID(), Map.of("version", 1)), 200);
+            await().atMost(Duration.ofSeconds(30)).untilAsserted(() ->
+                    assertThat(sql.fetchSingle("""
+                            SELECT count(*) FROM failed_events WHERE consumer_name='tickets'
+                            AND reason='RETRIES_EXHAUSTED' AND payload LIKE ?
+                            """, "%" + paid.id() + "%").get(0, Integer.class)).isEqualTo(1));
+            var next = hold(1);
+            view(request("POST", "bookings/" + next.id() + "/confirm", owner,
+                    UUID.randomUUID(), Map.of("version", 1)), 200);
+            await().atMost(Duration.ofSeconds(15)).untilAsserted(() ->
+                    assertThat(booking.get("Bearer " + owner, next.id()).tickets()).hasSize(1));
+        } finally {
+            sql.execute("ALTER TABLE tickets DROP CONSTRAINT test_ticket_failure");
+        }
+    }
+
     @BeforeEach
     void seed() throws Exception {
         sql.execute(
