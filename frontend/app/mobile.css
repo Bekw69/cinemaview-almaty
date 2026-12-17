@@ -212,7 +212,8 @@
   select {
     font-size: 12px;
     min-width: 0;
-    width: 106px;
+    width: auto;
+    max-width: 175px;
     padding: 8px 24px 8px 10px;
   }
   .select svg {
@@ -305,16 +306,11 @@
   .brand {
     font-size: 17px;
   }
-  .sectionHead {
-    flex-wrap: wrap;
-    gap: 10px;
-  }
   .actions button {
     padding: 0 7px;
     font-size: 13px;
   }
   .filters select {
-    width: 98px;
     font-size: 11px;
   }
   .meta {
@@ -326,5 +322,69 @@
   * {
     transition: none !important;
     animation: none !important;
+  }
+}
+
+@media (max-width: 1120px) {
+  .tools {
+    gap: 12px;
+  }
+  .tools .city {
+    display: none;
+  }
+}
+@media (max-width: 840px) {
+  .tools .city {
+    display: flex;
+  }
+}
+@media (max-width: 620px) {
+  .tools {
+    gap: 8px;
+  }
+  .languagePicker {
+    gap: 4px;
+    padding: 0 8px;
+    font-size: 12px;
+    height: 36px;
+  }
+  .languagePicker svg:first-child {
+    display: none;
+  }
+  .actions button {
+    padding-inline: 9px;
+  }
+  .meta {
+    flex-wrap: wrap;
+  }
+  .meta i {
+    display: none;
+  }
+  .times button {
+    flex-wrap: wrap;
+  }
+  .times div {
+    min-width: 95px;
+  }
+  .sectionHead {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .mobileNav button {
+    font-size: clamp(11px, 3.25vw, 13px);
+  }
+  .between {
+    gap: 8px;
+  }
+  .between .text {
+    flex: none;
+  }
+}
+@media (max-width: 380px) {
+  .tools .city {
+    display: none;
+  }
+  .actions button {
+    padding-inline: 5px;
   }
 }

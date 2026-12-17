@@ -1,4 +1,5 @@
 "use client";
+import { useLanguage, LanguagePicker } from "./language";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -14,21 +15,7 @@ import {
   TicketCheck,
   X,
 } from "lucide-react";
-import {
-  Show,
-  RecordItem,
-  Booking,
-  historyItems,
-  read,
-  film,
-  art,
-  day,
-  weekday,
-  time,
-  hallName,
-  money,
-  duration,
-} from "./model";
+import { Show, RecordItem, Booking, historyItems, read, art } from "./model";
 import Checkout from "./Checkout";
 import { Viewer } from "./Viewer";
 
@@ -60,11 +47,12 @@ function Brand() {
           fill="currentColor"
         />
       </svg>
-      CinemaView
+      CineSight
     </span>
   );
 }
 function Details({ show }: { show: Show }) {
+  const { film, duration } = useLanguage();
   const f = film(show);
   return (
     <div className="meta">
@@ -85,17 +73,18 @@ function Details({ show }: { show: Show }) {
   );
 }
 function Schedule({ shows, open }: { shows: Show[]; open: (s: Show) => void }) {
+  const { film, day, weekday, time, hallName, duration, money } = useLanguage();
   const dates = [...new Map(shows.map((s) => [day(s), s])).values()];
-  const [chosen, choose] = useState(day(shows[0]));
-  const current = dates.some((s) => chosen === day(s)) ? chosen : day(shows[0]);
+  const [chosen, choose] = useState(shows[0].id);
+  const current = day(dates.find((s) => chosen === s.id) ?? shows[0]);
   return (
     <>
       <div className="dates">
         {dates.map((s) => (
           <button
-            key={day(s)}
+            key={s.id}
             aria-pressed={day(s) === current}
-            onClick={() => choose(day(s))}
+            onClick={() => choose(s.id)}
           >
             {weekday(s)}
             <strong>{day(s)}</strong>
@@ -123,6 +112,7 @@ function Schedule({ shows, open }: { shows: Show[]; open: (s: Show) => void }) {
   );
 }
 function Orders({ open }: { open: (item: RecordItem) => void }) {
+  const { film, t, day, time } = useLanguage();
   const [items] = useState(historyItems);
   const [info, set] = useState<Record<string, string>>({});
   useEffect(() => {
@@ -147,11 +137,11 @@ function Orders({ open }: { open: (item: RecordItem) => void }) {
   }, [items]);
   return (
     <>
-      <h2>My tickets</h2>
+      <h2>{t("My tickets")}</h2>
       <p>
         {items.length
-          ? "Orders made in this browser"
-          : "Your holds and tickets will appear here."}
+          ? t("Orders made in this browser")
+          : t("Your holds and tickets will appear here.")}
       </p>
       <div className="times">
         {items.map((i) => (
@@ -163,7 +153,7 @@ function Orders({ open }: { open: (item: RecordItem) => void }) {
                 {day(i.show)} · {time(i.show)}
               </small>
             </div>
-            <span>{info[i.id] || "…"}</span>
+            <span>{t(info[i.id] || "…")}</span>
             <ChevronRight size={18} />
           </button>
         ))}
@@ -172,6 +162,7 @@ function Orders({ open }: { open: (item: RecordItem) => void }) {
   );
 }
 export default function Cinema({ initial }: { initial: Show[] | null }) {
+  const { t, film, duration } = useLanguage();
   const [index, setIndex] = useState(0),
     [genre, setGenre] = useState(""),
     [query, search] = useState(""),
@@ -191,8 +182,10 @@ export default function Cinema({ initial }: { initial: Show[] | null }) {
   const show = movies[index % movies.length];
   const visible = movies.filter(
     (s) =>
-      (!genre || [film(s).genre, film(s).extra].includes(genre)) &&
-      film(s).title.toLowerCase().includes(query.trim().toLowerCase()),
+      (!genre || [s.genre, s.secondaryGenre].includes(genre)) &&
+      [film(s).title, s.movieTitle].some((title) =>
+        title.toLowerCase().includes(query.trim().toLowerCase()),
+      ),
   );
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 30000);
@@ -212,7 +205,7 @@ export default function Cinema({ initial }: { initial: Show[] | null }) {
     setIndex((index + movies.length + by) % movies.length);
   const navLinks = nav.map((name, i) => (
     <button
-      key={name}
+      key={t(name)}
       onClick={
         [
           () => window.scrollTo({ top: 0, behavior: "smooth" }),
@@ -221,24 +214,29 @@ export default function Cinema({ initial }: { initial: Show[] | null }) {
         ][i]
       }
     >
-      {name}
+      {t(name)}
     </button>
   ));
   return (
     <>
       <header>
         <div className="wrap bar">
-          <a href="/" aria-label="CinemaView">
+          <a href="/" aria-label="CineSight">
             <Brand />
           </a>
           <nav>{navLinks}</nav>
           <div className="tools">
             <button onClick={about} className="city">
               <MapPin size={18} />
-              Almaty
+              {t("Almaty")}
             </button>
-            <button onClick={tickets} className="my" aria-label="My tickets">
-              <Ticket size={20} /> <span>My tickets</span>
+            <LanguagePicker />
+            <button
+              onClick={tickets}
+              className="my"
+              aria-label={t("My tickets")}
+            >
+              <Ticket size={20} /> <span>{t("My tickets")}</span>
             </button>
           </div>
         </div>
@@ -257,7 +255,7 @@ export default function Cinema({ initial }: { initial: Show[] | null }) {
               <div className="copy" key={index}>
                 <div className="overline">
                   <span />
-                  Spotlight
+                  {t("Spotlight")}
                 </div>
                 <h1>{film(show).title}</h1>
                 <Details show={show} />
@@ -265,14 +263,14 @@ export default function Cinema({ initial }: { initial: Show[] | null }) {
                 <div className="actions">
                   <button className="primary" onClick={() => feature(show)}>
                     <Ticket size={21} />
-                    Get tickets
+                    {t("Get tickets")}
                   </button>
                   <button
                     className="glass"
                     onClick={() => push({ kind: "preview", show })}
                   >
                     <Box size={21} />
-                    Explore in 3D
+                    {t("Explore in 3D")}
                   </button>
                 </div>
               </div>
@@ -282,7 +280,7 @@ export default function Cinema({ initial }: { initial: Show[] | null }) {
                     <button
                       key={s.movieId}
                       onClick={() => setIndex(i)}
-                      aria-label={"Show " + film(s).title}
+                      aria-label={t("Show") + " " + film(s).title}
                       aria-pressed={s === show}
                     />
                   ))}
@@ -290,14 +288,14 @@ export default function Cinema({ initial }: { initial: Show[] | null }) {
                 <div className="arrows">
                   <button
                     className="round"
-                    aria-label="Previous movie"
+                    aria-label={t("Previous movie")}
                     onClick={() => move(-1)}
                   >
                     <ChevronLeft />
                   </button>
                   <button
                     className="round"
-                    aria-label="Next movie"
+                    aria-label={t("Next movie")}
                     onClick={() => move(1)}
                   >
                     <ChevronRight />
@@ -308,11 +306,13 @@ export default function Cinema({ initial }: { initial: Show[] | null }) {
           </section>
           <section className="wrap listing">
             <div className="sectionHead">
-              <h2>Now showing</h2>
+              <h2>{t("Now showing")}</h2>
               <div className="filters">
                 <button
                   className="icon"
-                  aria-label={searching ? "Close search" : "Search movies"}
+                  aria-label={
+                    searching ? t("Close search") : t("Search movies")
+                  }
                   onClick={() => {
                     toggle(!searching);
                     search("");
@@ -322,19 +322,21 @@ export default function Cinema({ initial }: { initial: Show[] | null }) {
                 </button>
                 <label className="select">
                   <select
-                    aria-label="Genre"
+                    aria-label={t("Genre")}
                     value={genre}
                     onChange={(e) => setGenre(e.target.value)}
                   >
-                    <option value="">All genres</option>
+                    <option value="">{t("All genres")}</option>
                     {Array.from(
                       new Set(
-                        movies.flatMap((s) => [film(s).genre, film(s).extra]),
+                        movies.flatMap((s) => [s.genre, s.secondaryGenre]),
                       ),
                     )
                       .filter(Boolean)
                       .map((g) => (
-                        <option key={g}>{g}</option>
+                        <option key={g} value={g}>
+                          {t(g)}
+                        </option>
                       ))}
                   </select>
                   <ChevronDown size={16} />
@@ -346,7 +348,7 @@ export default function Cinema({ initial }: { initial: Show[] | null }) {
                 className="search"
                 autoFocus
                 type="search"
-                placeholder="Movie title"
+                placeholder={t("Movie title")}
                 value={query}
                 onChange={(e) => search(e.target.value)}
               />
@@ -362,7 +364,7 @@ export default function Cinema({ initial }: { initial: Show[] | null }) {
                     <img src={art(s)} alt="" />
                     <span className="age">{film(s).age}</span>
                     <span className="hover">
-                      <Ticket /> See showtimes
+                      <Ticket /> {t("See showtimes")}
                     </span>
                   </div>
                   <strong>{film(s).title}</strong>
@@ -374,7 +376,7 @@ export default function Cinema({ initial }: { initial: Show[] | null }) {
             </div>
             {!visible.length && (
               <p>
-                No movies match these filters.{" "}
+                {t("No movies match these filters.")}{" "}
                 <button
                   className="text"
                   onClick={() => {
@@ -382,7 +384,7 @@ export default function Cinema({ initial }: { initial: Show[] | null }) {
                     search("");
                   }}
                 >
-                  Clear filters
+                  {t("Clear filters")}
                 </button>
               </p>
             )}
@@ -392,25 +394,25 @@ export default function Cinema({ initial }: { initial: Show[] | null }) {
         <div className="wrap empty">
           <h2>
             {initial
-              ? "No upcoming shows"
-              : "Showtimes temporarily unavailable"}
+              ? t("No upcoming shows")
+              : t("Showtimes temporarily unavailable")}
           </h2>
           <button className="primary" onClick={() => location.reload()}>
-            Refresh
+            {t("Refresh")}
           </button>
         </div>
       )}
       <footer className="wrap">
-        <span>© CinemaView · Almaty</span>
-        <span>Demo cinema · Simulated payment</span>
+        <span>© CineSight · {t("Almaty")}</span>
+        <span>{t("Demo cinema · Simulated payment")}</span>
       </footer>
       <div className="mobileNav">
         {navLinks}
-        <button onClick={tickets}>Tickets</button>
+        <button onClick={tickets}>{t("Tickets")}</button>
       </div>
       <dialog
         ref={dialog}
-        aria-label="CinemaView"
+        aria-label="CineSight"
         onCancel={close}
         onClick={(e) => {
           if (e.target === dialog.current) close();
@@ -423,12 +425,13 @@ export default function Cinema({ initial }: { initial: Show[] | null }) {
           <div className="modalTop">
             {stack.length > 1 ? (
               <button onClick={back}>
-                <ArrowLeft size={18} /> Back
+                <ArrowLeft size={18} /> {t("Back")}
               </button>
             ) : (
               <Brand />
             )}
-            <button className="round" aria-label="Close" onClick={close}>
+            <LanguagePicker />
+            <button className="round" aria-label={t("Close")} onClick={close}>
               <X size={20} />
             </button>
           </div>
@@ -447,12 +450,12 @@ export default function Cinema({ initial }: { initial: Show[] | null }) {
                 <Details show={page.show} />
                 <p>{film(page.show).description}</p>
               </div>
-              <h3>Choose a showtime</h3>
+              <h3>{t("Choose a showtime")}</h3>
             </>
           )}
           {(page?.kind === "schedule" || page?.kind === "film") && (
             <>
-              {page.kind === "schedule" && <h2>Showtimes</h2>}
+              {page.kind === "schedule" && <h2>{t("Showtimes")}</h2>}
               {shows.some(
                 (s) =>
                   page.kind === "schedule" || s.movieId === page.show.movieId,
@@ -467,24 +470,25 @@ export default function Cinema({ initial }: { initial: Show[] | null }) {
                   open={open}
                 />
               ) : (
-                <p>No more shows</p>
+                <p>{t("No more shows")}</p>
               )}
             </>
           )}
           {page?.kind === "about" && (
             <>
-              <h2>CinemaView Almaty</h2>
+              <h2>CineSight {t("Almaty")}</h2>
               <p>
-                Our demo hall has 96 seats in eight rows. The 3D model is
-                approximate. All showtimes use Almaty time.
+                {t(
+                  "Our demo hall has 96 seats in eight rows. The 3D model is approximate. All showtimes use Almaty time.",
+                )}
               </p>
               <p>
-                Hold your seats for up to five minutes. Before you pay, check
-                the view from your seat and switch seats if you like. Payment is
-                simulated. You will not be charged.
+                {t(
+                  "Hold your seats for up to five minutes. Before you pay, check the view from your seat and switch seats if you like. Payment is simulated. You will not be charged.",
+                )}
               </p>
               <button className="primary" onClick={schedule}>
-                <CalendarDays /> Showtimes
+                <CalendarDays /> {t("Showtimes")}
               </button>
             </>
           )}
@@ -497,11 +501,11 @@ export default function Cinema({ initial }: { initial: Show[] | null }) {
           )}
           {page?.kind === "preview" && (
             <>
-              <h2>Explore in 3D</h2>
+              <h2>{t("Explore in 3D")}</h2>
               <Viewer show={page.show} />
               <button className="primary" onClick={() => feature(page.show)}>
                 <TicketCheck />
-                See showtimes
+                {t("See showtimes")}
               </button>
             </>
           )}

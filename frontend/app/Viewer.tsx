@@ -1,7 +1,8 @@
 "use client";
+import { useLanguage } from "./language";
 import { useEffect, useRef, useState } from "react";
 import { RotateCcw, Move } from "lucide-react";
-import { Hall, Show, art, label, read } from "./model";
+import { Hall, Show, art, read } from "./model";
 
 export function Viewer({
   show,
@@ -12,6 +13,7 @@ export function Viewer({
   hall?: Hall;
   seatId?: string;
 }) {
+  const { t, label } = useLanguage();
   const [layout, set] = useState(hall);
   const [error, fail] = useState(false),
     [ready, mark] = useState(false);
@@ -51,19 +53,21 @@ export function Viewer({
         {!error && (
           <canvas
             tabIndex={0}
-            aria-label="Hall view. Drag or use the arrow keys to look around"
+            aria-label={t(
+              "Hall view. Drag or use the arrow keys to look around",
+            )}
             ref={surface}
           />
         )}
         {error ? (
-          <p>3D unavailable. Choose seats on the map.</p>
+          <p>{t("3D unavailable. Choose seats on the map.")}</p>
         ) : !ready ? (
-          <p>Loading the hall…</p>
+          <p>{t("Loading the hall…")}</p>
         ) : (
           <>
-            <span>{seat ? label(seat) : "Hall overview"}</span>
+            <span>{seat ? label(seat) : t("Hall overview")}</span>
             <button
-              aria-label="Reset camera"
+              aria-label={t("Reset camera")}
               className="round"
               onClick={() => reset.current()}
             >
@@ -73,8 +77,8 @@ export function Viewer({
         )}
       </div>
       <small>
-        <Move size={15} /> Drag to look around
-        {!layout?.geometryVerified && " · Approximate model"}
+        <Move size={15} /> {t("Drag to look around")}
+        {!layout?.geometryVerified && " · " + t("Approximate model")}
       </small>
     </div>
   );

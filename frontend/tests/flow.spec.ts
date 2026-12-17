@@ -100,3 +100,50 @@ test("real hold, 3D camera, replacement, checkout and restored ticket", async ({
   await expect(page.locator(".pass strong")).toHaveText(second!);
   expect(errors).toEqual([]);
 });
+
+test("CineSight keeps the date, hold and ticket when the language changes", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(page.locator("header .brand")).toHaveText("CineSight");
+  const header = page.locator("header .languagePicker select");
+  const modal = page.locator("dialog .languagePicker select");
+  await header.selectOption("ru");
+  await expect(page.locator("h1")).toHaveText("За горизонтом");
+  await expect(page).toHaveTitle(/CineSight.*Алматы/);
+  await capture(page, "ru-mobile");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("lang", "ru");
+  await page.getByLabel("Жанр").selectOption({ label: "Триллер" });
+  await expect(page.locator(".film strong")).toHaveText("В тумане");
+  await header.selectOption("kk");
+  await expect(page.locator(".film strong")).toHaveText("Тұман ішінде");
+  await page.getByRole("button", { name: "Билет алу" }).click();
+  const date = page.locator(".dates button").nth(1);
+  await date.click();
+  await modal.selectOption("ru");
+  await expect(date).toHaveAttribute("aria-pressed", "true");
+  await page.locator(".times button").last().click();
+  await page.locator(".seat:enabled").first().click();
+  await modal.selectOption("kk");
+  await expect(page.locator(".seat[aria-pressed=true]")).toHaveCount(1);
+  await page.getByRole("button", { name: "Броньдау", exact: true }).click();
+  await expect(page.locator(".viewport span")).toContainText("-қатар");
+  await modal.selectOption("ru");
+  await expect(page.locator(".viewport span")).toContainText("Ряд");
+  await expect(page.locator(".timer")).toBeVisible();
+  await page.getByRole("button", { name: "Оплатить · Демо" }).click();
+  await expect(page.locator(".pass strong")).toContainText("Место");
+  await modal.selectOption("kk");
+  await expect(page.locator(".pass strong")).toContainText("-орын");
+  await page.reload();
+  await page.getByLabel("Билеттерім", { exact: true }).click();
+  await page.locator(".times button").first().click();
+  await expect(page.locator(".pass strong")).toContainText("-қатар");
+  await modal.selectOption("en");
+  await expect(page.locator(".pass strong")).toContainText("Row");
+  await expect(
+    page.locator("dialog").evaluate((el) => el.scrollWidth <= el.clientWidth),
+  ).toBeTruthy();
+});

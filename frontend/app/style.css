@@ -845,3 +845,41 @@ aside .primary {
   color: #ffad95;
   background: #ff55391a;
 }
+
+.languagePicker {
+  display: inline-flex;
+  flex: none;
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background: #14161a80;
+  font-size: 13px;
+  font-weight: 750;
+  letter-spacing: 0.02em;
+}
+.languagePicker:hover {
+  background: #ffffff1c;
+}
+.languagePicker:focus-within {
+  outline: 2px solid #ff987b;
+  outline-offset: 3px;
+}
+.languagePicker select {
+  position: absolute;
+  inset: 0;
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  opacity: 0;
+}
+.modalTop .languagePicker {
+  margin-left: auto;
+  margin-right: 12px;
+  height: 34px;
+}

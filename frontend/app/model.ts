@@ -52,23 +52,9 @@ export const film = (show: Show) => ({
   description: show.description ?? "",
 });
 export const art = (show: Show) => "/films/" + film(show).art + ".webp";
-export const money = (n: number) => n.toLocaleString("en-GB") + " ₸";
-export const duration = (s: Show) =>
-  Math.floor(s.durationMinutes / 60) + "h " + (s.durationMinutes % 60) + "m";
-const format = (
-  date: string,
-  opts: Intl.DateTimeFormatOptions,
-  locale = "en-GB",
-) =>
-  new Date(date).toLocaleString(locale, { timeZone: "Asia/Almaty", ...opts });
-export const day = (s: Show) =>
-  format(s.startsAt, { day: "numeric", month: "long" });
-export const weekday = (s: Show) => format(s.startsAt, { weekday: "short" });
-export const time = (s: Show) =>
-  format(s.startsAt, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+// Persist a language-independent label even when a guest books in another language.
 export const label = (s: Seat) =>
   "Row " + s.rowNumber + " · Seat " + s.seatNumber;
-export const hallName = (s: Show) => s.hallName;
 export function historyItems(): RecordItem[] {
   try {
     return JSON.parse(localStorage.getItem("cv-orders") || "[]");

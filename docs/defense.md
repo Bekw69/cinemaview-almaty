@@ -54,4 +54,4 @@ npm test
 Set-Location ..
 ```
 
-Use JDK 21 and Node.js 24 for these local checks. Keep the Compose stack running for browser tests. The three flows cover mobile selection, cross-browser SSE updates and a complete 3D booking with ticket restoration. Browser checkout consumes a seat on the demo schedule.
+Use JDK 21 and Node.js 24 for these local checks. Keep the Compose stack running for browser tests. The four flows cover mobile selection, cross-browser SSE updates, a complete 3D booking and switching languages through checkout and ticket restoration. Each checkout test consumes one seat on the demo schedule.

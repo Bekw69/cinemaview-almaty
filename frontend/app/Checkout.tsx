@@ -1,3 +1,4 @@
+import { useLanguage } from "./language";
 import { useEffect, useState } from "react";
 import { Box, Check, Clock3, Grid2x2, Ticket } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
@@ -8,16 +9,11 @@ import {
   RecordItem,
   Seat,
   Command,
-  film,
   art,
   read,
   label,
   saveOrder,
   send,
-  time,
-  day,
-  hallName,
-  money,
   messages,
 } from "./model";
 import { Viewer } from "./Viewer";
@@ -35,6 +31,7 @@ function SeatMap({
   pick: (seat: Seat) => void;
   disabled: boolean;
 }) {
+  const { label, t } = useLanguage();
   const rows = Array.from(new Set(hall.seats.map((s) => s.rowNumber)));
   return (
     <div className="seatMap">
@@ -46,7 +43,7 @@ function SeatMap({
           strokeWidth="3"
         />
       </svg>
-      <span className="screenLabel">Screen</span>
+      <span className="screenLabel">{t("Screen")}</span>
       {rows.map((row) => (
         <div className="row" key={row}>
           <span>{row}</span>
@@ -74,10 +71,10 @@ function SeatMap({
         </div>
       ))}
       <div className="legend">
-        <span>Free</span>
-        <span>Selected</span>
-        <span>Taken</span>
-        {held.length > 0 && <span>Your hold</span>}
+        <span>{t("Free")}</span>
+        <span>{t("Selected")}</span>
+        <span>{t("Taken")}</span>
+        {held.length > 0 && <span>{t("Your hold")}</span>}
       </div>
     </div>
   );
@@ -89,24 +86,29 @@ function Tickets({
   order: Booking;
   labels: Record<string, string>;
 }) {
+  const { money, t } = useLanguage();
   return (
     <div className="passes">
       <h2>
-        <Check /> Booking confirmed
+        <Check /> {t("Booking confirmed")}
       </h2>
-      <p>Demo payment · {money(order.totalKzt)} · No charge</p>
+      <p>
+        {t("Demo payment")} · {money(order.totalKzt)} · {t("No charge")}
+      </p>
       {order.tickets.length < order.seatIds.length && (
         <p role="status">
-          Your tickets are on the way. You can also find them in My tickets.
+          {t(
+            "Your tickets are on the way. You can also find them in My tickets.",
+          )}
         </p>
       )}
-      {order.tickets.map((t) => (
-        <div className="pass" key={t.id}>
-          <QRCodeSVG value={t.id} size={110} marginSize={3} />
+      {order.tickets.map((ticket) => (
+        <div className="pass" key={ticket.id}>
+          <QRCodeSVG value={ticket.id} size={110} marginSize={3} />
           <div>
-            <strong>{labels[t.seatId]}</strong>
-            <small>E-ticket</small>
-            <code>{t.id}</code>
+            <strong>{labels[ticket.seatId]}</strong>
+            <small>{t("E-ticket")}</small>
+            <code>{ticket.id}</code>
           </div>
         </div>
       ))}
@@ -122,6 +124,7 @@ export default function Checkout({
   record?: RecordItem;
   close: () => void;
 }) {
+  const { day, time, hallName, film, money, savedLabel, t } = useLanguage();
   const [hall, setHall] = useState<Hall>(),
     [order, setOrder] = useState<Booking>(),
     [loading, setLoading] = useState(!!record);
@@ -136,9 +139,12 @@ export default function Checkout({
   const [refresh, reload] = useState(0);
   const held = order?.status === "HELD",
     confirmed = order?.status === "CONFIRMED";
-  const labels = hall
+  const storedLabels = hall
     ? Object.fromEntries(hall.seats.map((s) => [s.id, label(s)]))
     : record?.labels || {};
+  const labels = Object.fromEntries(
+    Object.entries(storedLabels).map(([id, value]) => [id, savedLabel(value)]),
+  );
   const left = order
     ? Math.max(0, Math.ceil((Date.parse(order.expiresAt) - now) / 1000))
     : 0;
@@ -265,7 +271,9 @@ export default function Checkout({
         saveOrder({
           show,
           id: b.id,
-          labels: Object.fromEntries(b.seatIds.map((id) => [id, labels[id]])),
+          labels: Object.fromEntries(
+            b.seatIds.map((id) => [id, storedLabels[id]]),
+          ),
         });
       } catch {
         fail("Your browser blocked order history. Keep this page open.");
@@ -335,7 +343,7 @@ export default function Checkout({
         <div>
           <h2>{film(show).title}</h2>
           <small>
-            {day(show)}, {time(show)} · {hallName(show)} · Almaty
+            {day(show)}, {time(show)} · {hallName(show)} · {t("Almaty")}
           </small>
         </div>
         {held && (
@@ -348,14 +356,14 @@ export default function Checkout({
       </div>
       {error && (
         <div role="alert" className="warning">
-          {error}{" "}
+          {t(error)}{" "}
           {retry ? (
             <button
               className="text"
               disabled={busy}
               onClick={() => execute(retry)}
             >
-              Retry
+              {t("Retry")}
             </button>
           ) : (
             (loading || !hall) && (
@@ -366,19 +374,21 @@ export default function Checkout({
                   reload(refresh + 1);
                 }}
               >
-                Refresh
+                {t("Refresh")}
               </button>
             )
           )}
         </div>
       )}
       {loading || (!hall && updating) ? (
-        !error && <p>Loading…</p>
+        !error && <p>{t("Loading…")}</p>
       ) : confirmed && order ? (
         <Tickets order={order} labels={labels} />
       ) : order && !held ? (
         <h3>
-          {order.status === "CANCELLED" ? "Booking cancelled" : "Hold expired"}
+          {order.status === "CANCELLED"
+            ? t("Booking cancelled")
+            : t("Hold expired")}
         </h3>
       ) : (
         hall && (
@@ -387,10 +397,10 @@ export default function Checkout({
               <div className="between">
                 <h3>
                   {eye
-                    ? "View from your seat"
+                    ? t("View from your seat")
                     : editing
-                      ? "Change seats"
-                      : "Choose seats"}
+                      ? t("Change seats")
+                      : t("Choose seats")}
                 </h3>
                 {held && (
                   <button
@@ -400,11 +410,11 @@ export default function Checkout({
                   >
                     {eye ? (
                       <>
-                        <Grid2x2 size={17} /> Seat map
+                        <Grid2x2 size={17} /> {t("Seat map")}
                       </>
                     ) : (
                       <>
-                        <Box size={17} /> 3D view
+                        <Box size={17} /> {t("3D view")}
                       </>
                     )}
                   </button>
@@ -423,7 +433,7 @@ export default function Checkout({
               )}
               {editing && selectedSeats.length < chosen.length && (
                 <div className="warning">
-                  Someone took that seat. Please choose another.{" "}
+                  {t("Someone took that seat. Please choose another.")}{" "}
                   <button
                     className="text"
                     onClick={() => {
@@ -431,17 +441,23 @@ export default function Checkout({
                       look("");
                     }}
                   >
-                    Remove unavailable seats
+                    {t("Remove unavailable seats")}
                   </button>
                 </div>
               )}
-              {offline && <small>Reconnecting to the hall…</small>}
+              {offline && <small>{t("Reconnecting to the hall…")}</small>}
             </div>
             <aside>
               <h3>
-                {editing ? "New seats" : held ? "Your hold" : "Your selection"}
+                {editing
+                  ? t("New seats")
+                  : held
+                    ? t("Your hold")
+                    : t("Your selection")}
               </h3>
-              {!chosen.length && <p>Select available seats on the map.</p>}
+              {!chosen.length && (
+                <p>{t("Select available seats on the map.")}</p>
+              )}
               {chosen.map((id) => (
                 <button
                   key={id}
@@ -456,7 +472,7 @@ export default function Checkout({
                 </button>
               ))}
               <div className="total">
-                Total{" "}
+                {t("Total")}{" "}
                 <b>{money(order?.totalKzt ?? chosen.length * show.priceKzt)}</b>
               </div>
               {!held ? (
@@ -467,11 +483,13 @@ export default function Checkout({
                     onClick={() => submit()}
                   >
                     <Ticket size={19} />
-                    Hold seats
+                    {t("Hold seats")}
                   </button>
                   <small>
-                    Per seat · {money(show.priceKzt)}. You have up to five
-                    minutes to try the 3D view and pay.
+                    {t("Per seat")} · {money(show.priceKzt)}.{" "}
+                    {t(
+                      "You have up to five minutes to try the 3D view and pay.",
+                    )}
                   </small>
                 </>
               ) : editing ? (
@@ -481,18 +499,19 @@ export default function Checkout({
                     disabled={locked || !canSwap || !left}
                     onClick={() => submit("seats")}
                   >
-                    Save changes
+                    {t("Save changes")}
                   </button>
                   <button
                     disabled={locked}
                     className="secondary"
                     onClick={swap}
                   >
-                    Keep original seats
+                    {t("Keep original seats")}
                   </button>
                   <small>
-                    Choose the same number of seats. Your original seats stay on
-                    hold until you save.
+                    {t(
+                      "Choose the same number of seats. Your original seats stay on hold until you save.",
+                    )}
                   </small>
                 </>
               ) : (
@@ -502,25 +521,26 @@ export default function Checkout({
                     disabled={locked || !left}
                     onClick={() => submit("confirm")}
                   >
-                    Pay · Demo
+                    {t("Pay · Demo")}
                   </button>
                   <button
                     className="secondary"
                     disabled={locked || !left}
                     onClick={swap}
                   >
-                    Change seats
+                    {t("Change seats")}
                   </button>
                   <button
                     className="cancel"
                     disabled={locked || !left}
                     onClick={() => submit("cancel")}
                   >
-                    Cancel hold
+                    {t("Cancel hold")}
                   </button>
                   <small>
-                    No charge. Seats are final after payment. Find your active
-                    hold in My tickets.
+                    {t(
+                      "No charge. Seats are final after payment. Find your active hold in My tickets.",
+                    )}
                   </small>
                 </>
               )}
@@ -528,10 +548,10 @@ export default function Checkout({
           </div>
         )
       )}
-      {busy && <p role="status">Processing…</p>}
+      {busy && <p role="status">{t("Processing…")}</p>}
       {!updating && (
         <button className="secondary" onClick={close}>
-          Back to movies
+          {t("Back to movies")}
         </button>
       )}
     </>

@@ -1,6 +1,6 @@
 # CinemaView Almaty
 
-CinemaView lets a viewer hold a seat, see the screen from that seat in 3D and move to another seat before checkout. A failed move preserves the original reservation. The demo models one fictional Almaty cinema with 96 seats, five films and a rolling schedule in Almaty time. Payment is simulated.
+The CineSight web interface lets a viewer hold a seat, see the screen from that seat in 3D and move to another seat before checkout. A failed move preserves the original reservation. The demo models one fictional Almaty cinema with 96 seats, five films and a rolling schedule in Almaty time. Payment is simulated.
 
 ## Run locally
 
@@ -21,6 +21,10 @@ The script creates a random local database password in an ignored `.env` on firs
 | [Prometheus targets](http://127.0.0.1:9090/targets) | The cinema target should be up |
 
 Allow the worker and dashboards to finish starting. Check `docker compose ps` and `docker compose logs --tail 50 api worker` if tickets stay pending. Stop with `docker compose down`. Named database and Kafka volumes survive this command. The standby takes a fresh copy on startup.
+
+## Languages
+
+Choose **English**, **Русский** or **Қазақша** in the header or booking dialog. English is the default. The language preference is stored in a cookie for one year. Changing the language keeps the selected show, seats and hold deadline intact.
 
 ## Try a booking
 
