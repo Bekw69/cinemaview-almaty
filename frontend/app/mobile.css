@@ -1,0 +1,330 @@
+@media (max-width: 1050px) {
+  .wrap {
+    width: 92%;
+  }
+  .copy p {
+    max-width: 440px;
+  }
+  .grid {
+    gap: 14px;
+  }
+  .brand {
+    font-size: 22px;
+  }
+  .tools {
+    gap: 16px;
+  }
+  nav {
+    gap: 22px;
+  }
+  .my {
+    padding: 10px 14px;
+  }
+  .heroArt {
+    object-position: 61% 50%;
+  }
+  .checkout {
+    grid-template-columns: minmax(0, 1fr) 245px;
+    gap: 15px;
+  }
+}
+@media (max-width: 840px) {
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 26px;
+  }
+  nav {
+    display: none;
+  }
+  .mobileNav {
+    display: flex;
+    justify-content: space-evenly;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: #101116fa;
+    border-top: 1px solid var(--border);
+    padding: 0 0 env(safe-area-inset-bottom);
+    z-index: 3;
+  }
+  .mobileNav button {
+    padding: 17px 0;
+    font-size: 13px;
+  }
+  .mobileNav button:first-child {
+    color: #ff8269;
+  }
+  footer {
+    padding-bottom: 95px;
+  }
+  .checkout {
+    grid-template-columns: 100%;
+  }
+  .heroArt {
+    object-position: 67% center;
+  }
+  .hero:after {
+    background:
+      linear-gradient(0deg, var(--bg), transparent 65%),
+      linear-gradient(90deg, #090a0dbb, transparent 89%);
+  }
+  .copy p {
+    max-width: 390px;
+  }
+  .film strong {
+    font-size: 17px;
+  }
+  .overline {
+    font-size: 10px;
+  }
+  .feature {
+    min-height: 545px;
+  }
+}
+@media (max-width: 620px) {
+  .wrap {
+    width: 90%;
+  }
+  .bar {
+    height: 67px;
+  }
+  .brand {
+    font-size: 19px;
+    letter-spacing: -0.75px;
+    gap: 6px;
+  }
+  .brand svg {
+    width: 29px;
+  }
+  .my span {
+    display: none;
+  }
+  .my {
+    padding: 9px;
+  }
+  .city {
+    font-size: 13px !important;
+    gap: 5px;
+  }
+  .tools {
+    gap: 12px;
+  }
+  .heroArt {
+    height: 75%;
+    object-position: 78% center;
+  }
+  .hero:after {
+    background:
+      linear-gradient(0deg, var(--bg) 25%, #0b0c10c9 41%, #0b0c101a 72%),
+      linear-gradient(90deg, #080a0e44, transparent);
+  }
+  .feature {
+    padding: clamp(200px, 55vw, 300px) 0 12px;
+    min-height: 0;
+  }
+  h1 {
+    font-size: clamp(32px, 9.6vw, 55px);
+    margin: 11px 0 15px;
+  }
+  .meta {
+    gap: 10px;
+    font-size: 12px;
+  }
+  .meta .age {
+    font-size: 11px;
+  }
+  .copy p {
+    font-size: 14px;
+    line-height: 1.55;
+    margin: 15px 0 21px;
+    min-height: 65px;
+    max-width: 400px;
+  }
+  .actions {
+    gap: 9px;
+  }
+  .primary,
+  .glass,
+  .secondary {
+    font-size: 14px;
+    min-height: 47px;
+    padding: 0 14px;
+    gap: 7px;
+  }
+  .actions button {
+    flex: 1;
+    white-space: nowrap;
+  }
+  .actions .primary {
+    flex: 1.25;
+  }
+  .arrows {
+    gap: 8px;
+  }
+  .round,
+  .icon {
+    width: 36px;
+    height: 36px;
+  }
+  .arrows svg,
+  .icon svg {
+    width: 19px;
+  }
+  .dots button:before {
+    height: 6px;
+    width: 6px;
+  }
+  .dots button[aria-pressed="true"]:before {
+    width: 23px;
+  }
+  .listing {
+    padding-top: 14px;
+  }
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px 13px;
+  }
+  .poster {
+    border-radius: 12px;
+  }
+  .poster .age {
+    font-size: 11px;
+    top: 8px;
+    right: 8px;
+  }
+  .film strong {
+    font-size: 16px;
+    margin: 10px 0 4px;
+  }
+  .film small {
+    font-size: 12px;
+  }
+  .sectionHead {
+    margin-bottom: 17px;
+  }
+  h2 {
+    font-size: clamp(20px, 5.45vw, 28px);
+  }
+  .filters {
+    gap: 6px;
+  }
+  select {
+    font-size: 12px;
+    min-width: 0;
+    width: 106px;
+    padding: 8px 24px 8px 10px;
+  }
+  .select svg {
+    right: 8px;
+  }
+  footer {
+    font-size: 11px;
+    gap: 24px;
+  }
+  dialog {
+    width: 100vw;
+    max-width: 100vw;
+    max-height: 100dvh;
+    border-radius: 16px;
+  }
+  article {
+    padding: 15px;
+    gap: 16px;
+  }
+  .intro {
+    padding: 22px 12px;
+  }
+  .intro p {
+    max-width: 100%;
+    margin-top: 20px;
+  }
+  .times button {
+    padding: 13px 9px;
+    gap: 8px;
+    font-size: 13px;
+  }
+  .times strong {
+    font-size: 17px;
+  }
+  .times small,
+  .summary small,
+  .viewer small {
+    font-size: 12px;
+  }
+  .times img {
+    height: 49px;
+    width: 35px;
+  }
+  .summary h2 {
+    font-size: 18px;
+  }
+  .summary {
+    gap: 7px;
+  }
+  .summary img {
+    display: none;
+  }
+  .timer {
+    font-size: 13px;
+    padding: 7px;
+  }
+  .legend {
+    gap: 9px;
+    font-size: 11px;
+  }
+  .screenLabel {
+    margin: 1px 0 16px;
+  }
+  .pass {
+    gap: 10px;
+    padding: 12px;
+  }
+  .pass code {
+    font-size: 11px;
+  }
+  .pass svg {
+    width: 90px;
+  }
+  .viewport,
+  .checkout .viewport {
+    min-height: 225px;
+    aspect-ratio: 1.45;
+  }
+  .hover {
+    display: none;
+  }
+  h3 {
+    font-size: 18px;
+  }
+  .text {
+    font-size: 13px;
+  }
+}
+@media (max-width: 370px) {
+  .brand {
+    font-size: 17px;
+  }
+  .sectionHead {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .actions button {
+    padding: 0 7px;
+    font-size: 13px;
+  }
+  .filters select {
+    width: 98px;
+    font-size: 11px;
+  }
+  .meta {
+    gap: 6px;
+    font-size: 11px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
