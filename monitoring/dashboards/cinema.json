@@ -1,0 +1,351 @@
+{
+  "title": "CinemaView Almaty",
+  "uid": "cinemaview",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "API up",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "cinema-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "up{job=\"cinema\"}",
+          "legendFormat": "API up",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "cinema-prom"
+          }
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "title": "Seats sold",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "cinema-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "cinema_sales_seats",
+          "legendFormat": "Seats sold",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "cinema-prom"
+          }
+        }
+      ],
+      "gridPos": {
+        "x": 4,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "title": "Revenue (KZT)",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "cinema-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "cinema_sales_revenue_kzt",
+          "legendFormat": "Revenue (KZT)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "cinema-prom"
+          }
+        }
+      ],
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "title": "Reading replica",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "cinema-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "cinema_sales_replica",
+          "legendFormat": "Reading replica",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "cinema-prom"
+          }
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "title": "Pending events",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "cinema-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "cinema_outbox_pending",
+          "legendFormat": "Pending events",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "cinema-prom"
+          }
+        }
+      ],
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "title": "Quarantined",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "cinema-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "cinema_events_quarantined",
+          "legendFormat": "Quarantined",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "cinema-prom"
+          }
+        }
+      ],
+      "gridPos": {
+        "x": 20,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 7,
+      "title": "API requests per second",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "cinema-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (method) (rate(http_server_requests_seconds_count{uri=~\"/api/.*\"}[30s]))",
+          "legendFormat": "{{method}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "cinema-prom"
+          }
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 8,
+      "title": "API latency",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "cinema-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{uri=~\"/api/.*\"}[30s])))",
+          "legendFormat": "p95",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "cinema-prom"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(http_server_requests_seconds_bucket{uri=~\"/api/.*\"}[30s])))",
+          "legendFormat": "p99",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "cinema-prom"
+          }
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 9,
+      "title": "Booking outcomes per second",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "cinema-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (status) (rate(http_server_requests_seconds_count{uri=\"/api/bookings\",method=\"POST\"}[30s]))",
+          "legendFormat": "HTTP {{status}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "cinema-prom"
+          }
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 10,
+      "title": "Database connections",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "cinema-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "hikaricp_connections_active",
+          "legendFormat": "active {{pool}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "cinema-prom"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "hikaricp_connections_pending",
+          "legendFormat": "waiting {{pool}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "cinema-prom"
+          }
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 12,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    }
+  ]
+}

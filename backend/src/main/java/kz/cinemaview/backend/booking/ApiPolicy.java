@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.dao.TransientDataAccessException;
 import org.springframework.http.*;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -27,7 +28,7 @@ class ApiPolicy {
         return ProblemDetail.forStatusAndDetail(error.getStatusCode(), error.getReason());
     }
 
-    @ExceptionHandler(TransientDataAccessException.class)
+    @ExceptionHandler({TransientDataAccessException.class, CannotCreateTransactionException.class})
     ResponseEntity<ProblemDetail> busy() {
         return ResponseEntity.status(503)
                 .header("Retry-After", "1")

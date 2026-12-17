@@ -116,7 +116,7 @@ public class BookingService {
         db.fetch("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", user);
         int active = db.fetchSingle("""
                 SELECT count(*) FROM bookings b JOIN booking_items i ON i.booking_id=b.id
-                WHERE b.owner_hash=? AND b.status='HELD' AND b.expires_at>now()
+                WHERE b.owner_hash=? AND b.status='HELD' AND b.expires_at>clock_timestamp()
                 """, user).get(0, Integer.class);
         if (active + seats.size() > 10)
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "HOLD_LIMIT");
