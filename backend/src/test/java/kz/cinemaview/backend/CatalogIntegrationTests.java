@@ -14,6 +14,14 @@ import java.util.UUID;
 
 class CatalogIntegrationTests extends IntegrationSupport {
     @Test
+    void salesSummaryUsesPrimaryWithoutReplicaAndRespectsPrivacy() throws Exception {
+        var response = get("/api/analytics/sales");
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat((String) JsonPath.read(response.body(), "$.source")).isEqualTo("PRIMARY");
+        assertThat(response.body()).contains("seats", "revenueKzt").doesNotContain("bookingId", "owner");
+    }
+
+    @Test
     void healthChecksTheActualDatabase() throws Exception {
         var response = get("/actuator/health");
         assertThat(response.statusCode()).isEqualTo(200);
@@ -42,6 +50,9 @@ class CatalogIntegrationTests extends IntegrationSupport {
         var response = get("/api/showtimes?cinemaId=" + CINEMA);
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat((String) JsonPath.read(response.body(), "$[0].id")).isEqualTo(SHOWTIME);
+        assertThat((String) JsonPath.read(response.body(), "$[0].movieTitle")).isEqualTo("Beyond the Horizon");
+        assertThat((String) JsonPath.read(response.body(), "$[0].genre")).isEqualTo("Science fiction");
+        assertThat((String) JsonPath.read(response.body(), "$[0].artKey")).isEqualTo("horizon");
         assertThat((Integer) JsonPath.read(response.body(), "$[0].priceKzt")).isEqualTo(2500);
         assertThat((String) JsonPath.read(response.body(), "$[0].startsAt")).contains("T");
     }

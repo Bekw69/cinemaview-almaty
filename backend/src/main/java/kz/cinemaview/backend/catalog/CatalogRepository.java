@@ -52,7 +52,8 @@ public class CatalogRepository {
         requireCinema(cinemaId);
         return sql.fetch("""
                 SELECT st.id, h.id AS hall_id, h.name AS hall_name, m.id AS movie_id,
-                       m.title, m.duration_minutes, st.starts_at, st.base_price_kzt
+                       m.title, m.genre, m.secondary_genre, m.age_rating, m.art_key, m.description,
+                       m.duration_minutes, st.starts_at, st.base_price_kzt
                 FROM showtimes st
                 JOIN hall_layout_versions v ON v.id = st.layout_version_id
                 JOIN halls h ON h.id = v.hall_id
@@ -62,7 +63,10 @@ public class CatalogRepository {
                 """, cinemaId).map(r -> new CatalogViews.Showtime(
                         r.get("id", UUID.class), r.get("hall_id", UUID.class),
                         r.get("hall_name", String.class), r.get("movie_id", UUID.class),
-                        r.get("title", String.class), r.get("duration_minutes", Integer.class),
+                        r.get("title", String.class), r.get("genre", String.class),
+                        r.get("secondary_genre", String.class), r.get("age_rating", String.class),
+                        r.get("art_key", String.class), r.get("description", String.class),
+                        r.get("duration_minutes", Integer.class),
                         r.get("starts_at", OffsetDateTime.class), r.get("base_price_kzt", Integer.class)));
     }
 

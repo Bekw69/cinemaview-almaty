@@ -6,7 +6,7 @@ async function capture(page: Page, name: string) {
   await page.screenshot({ path: "test-results/" + name + ".jpg", quality: 85 });
 }
 async function openHall(page: Page) {
-  await page.getByText("Купить билет", { exact: true }).click();
+  await page.getByText("Get tickets", { exact: true }).click();
   await page.locator(".times button").last().click();
   await expect(page.locator(".seat")).toHaveCount(96);
 }
@@ -15,10 +15,10 @@ test("mobile catalogue, filter, schedule and seat layout", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator(".film")).toHaveCount(5);
   await capture(page, "mobile");
-  await page.getByLabel("Жанр").selectOption("Триллер");
+  await page.getByLabel("Genre").selectOption("Thriller");
   await expect(page.locator(".film")).toHaveCount(1);
-  await page.getByRole("button", { name: "Следующий фильм" }).click();
-  await expect(page.locator("h1")).toHaveText("Красная линия");
+  await page.getByRole("button", { name: "Next movie" }).click();
+  await expect(page.locator("h1")).toHaveText("Redline");
   await openHall(page);
   await page.locator(".seat:enabled").first().click();
   await capture(page, "seats-mobile");
@@ -46,13 +46,13 @@ test("two independent viewers see a multi-seat hold and its cancellation live", 
     );
     for (const name of names)
       await page.getByLabel(name!, { exact: true }).click();
-    await page.getByText("Забронировать", { exact: true }).click();
+    await page.getByText("Hold seats", { exact: true }).click();
     await expect(page.locator(".timer")).toBeVisible();
     for (const name of names)
       await expect(other.getByLabel(name!, { exact: true })).toBeDisabled();
-    await page.getByText("Отменить бронь", { exact: true }).click();
+    await page.getByText("Cancel hold", { exact: true }).click();
     await expect(
-      page.getByText("Бронь отменена", { exact: true }),
+      page.getByText("Booking cancelled", { exact: true }),
     ).toBeVisible();
     for (const name of names)
       await expect(other.getByLabel(name!, { exact: true })).toBeEnabled();
@@ -70,32 +70,32 @@ test("real hold, 3D camera, replacement, checkout and restored ticket", async ({
   });
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto("/");
-  await expect(page.locator("h1")).toHaveText("За горизонтом");
+  await expect(page.locator("h1")).toHaveText("Beyond the Horizon");
   await capture(page, "desktop");
-  await page.getByText("Зал в 3D", { exact: true }).click();
-  await expect(page.getByText("Общий вид")).toBeVisible();
+  await page.getByText("Explore in 3D", { exact: true }).click();
+  await expect(page.getByText("Hall overview")).toBeVisible();
   await capture(page, "overview");
-  await page.getByLabel("Закрыть", { exact: true }).click();
+  await page.getByLabel("Close", { exact: true }).click();
   await openHall(page);
   const free = page.locator(".seat:enabled");
   const first = await free.nth(65).getAttribute("aria-label");
   await free.nth(65).click();
   await capture(page, "seats");
-  await page.getByText("Забронировать", { exact: true }).click();
+  await page.getByText("Hold seats", { exact: true }).click();
   await expect(page.locator(".viewport span")).toHaveText(first!);
   await capture(page, "eye");
-  await page.getByText("Изменить места").click();
+  await page.getByText("Change seats").click();
   const target = page.locator(".seat:enabled:not(.mine)").nth(50);
   const second = await target.getAttribute("aria-label");
   await target.click();
-  await page.getByText("Сохранить замену").click();
+  await page.getByText("Save changes").click();
   await expect(page.locator(".viewport span")).toHaveText(second!);
-  await page.getByText("Оплатить · Демо").click();
+  await page.getByText("Pay · Demo").click();
   await expect(page.locator(".pass")).toHaveCount(1);
   await expect(page.locator(".pass strong")).toHaveText(second!);
   await capture(page, "ticket");
   await page.reload();
-  await page.getByLabel("Мои билеты").click();
+  await page.getByLabel("My tickets").click();
   await page.locator(".times button").first().click();
   await expect(page.locator(".pass strong")).toHaveText(second!);
   expect(errors).toEqual([]);

@@ -13,6 +13,7 @@ public final class CatalogViews {
                        int capacity, boolean geometryVerified) {}
 
     public record Showtime(UUID id, UUID hallId, String hallName, UUID movieId, String movieTitle,
+                           String genre, String secondaryGenre, String ageRating, String artKey, String description,
                            int durationMinutes, OffsetDateTime startsAt, int priceKzt) {}
 
     public record Screen(double widthM, double heightM, double centerYM) {}

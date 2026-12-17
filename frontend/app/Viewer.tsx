@@ -51,19 +51,19 @@ export function Viewer({
         {!error && (
           <canvas
             tabIndex={0}
-            aria-label="Обзор зала. Вращайте мышью или стрелками"
+            aria-label="Hall view. Drag or use the arrow keys to look around"
             ref={surface}
           />
         )}
         {error ? (
-          <p>3D недоступен. Вы можете выбрать места на схеме.</p>
+          <p>3D unavailable. Choose seats on the map.</p>
         ) : !ready ? (
-          <p>Строим зал…</p>
+          <p>Loading the hall…</p>
         ) : (
           <>
-            <span>{seat ? label(seat) : "Общий вид"}</span>
+            <span>{seat ? label(seat) : "Hall overview"}</span>
             <button
-              aria-label="Вернуть камеру"
+              aria-label="Reset camera"
               className="round"
               onClick={() => reset.current()}
             >
@@ -73,8 +73,8 @@ export function Viewer({
         )}
       </div>
       <small>
-        <Move size={15} /> Перетащите для обзора
-        {!layout?.geometryVerified && " · Модель приблизительная"}
+        <Move size={15} /> Drag to look around
+        {!layout?.geometryVerified && " · Approximate model"}
       </small>
     </div>
   );

@@ -2,12 +2,13 @@ import "@fontsource-variable/manrope";
 import "./style.css";
 import "./mobile.css";
 export const metadata = {
-  title: "CinemaView — Билеты в кино в Алматы",
-  description: "Афиша, расписание и бронирование мест с 3D-обзором зала.",
+  title: "CinemaView — Movie tickets in Almaty",
+  description:
+    "Browse movies, check showtimes and preview the view from your seat in 3D.",
 };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ru">
+    <html lang="en">
       <body>{children}</body>
     </html>
   );

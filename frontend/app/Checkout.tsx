@@ -46,7 +46,7 @@ function SeatMap({
           strokeWidth="3"
         />
       </svg>
-      <span className="screenLabel">Экран</span>
+      <span className="screenLabel">Screen</span>
       {rows.map((row) => (
         <div className="row" key={row}>
           <span>{row}</span>
@@ -74,10 +74,10 @@ function SeatMap({
         </div>
       ))}
       <div className="legend">
-        <span>Свободно</span>
-        <span>Выбрано</span>
-        <span>Занято</span>
-        {held.length > 0 && <span>Ваша бронь</span>}
+        <span>Free</span>
+        <span>Selected</span>
+        <span>Taken</span>
+        {held.length > 0 && <span>Your hold</span>}
       </div>
     </div>
   );
@@ -92,12 +92,12 @@ function Tickets({
   return (
     <div className="passes">
       <h2>
-        <Check /> Покупка подтверждена
+        <Check /> Booking confirmed
       </h2>
-      <p>Демооплата · {money(order.totalKzt)} · Деньги не списаны</p>
+      <p>Demo payment · {money(order.totalKzt)} · No charge</p>
       {order.tickets.length < order.seatIds.length && (
         <p role="status">
-          Готовим билеты… Они появятся здесь и в разделе «Мои билеты».
+          Your tickets are on the way. You can also find them in My tickets.
         </p>
       )}
       {order.tickets.map((t) => (
@@ -105,7 +105,7 @@ function Tickets({
           <QRCodeSVG value={t.id} size={110} marginSize={3} />
           <div>
             <strong>{labels[t.seatId]}</strong>
-            <small>Электронный билет</small>
+            <small>E-ticket</small>
             <code>{t.id}</code>
           </div>
         </div>
@@ -268,14 +268,12 @@ export default function Checkout({
           labels: Object.fromEntries(b.seatIds.map((id) => [id, labels[id]])),
         });
       } catch {
-        fail(
-          "Браузер запретил сохранение истории. Оставьте эту страницу открытой.",
-        );
+        fail("Your browser blocked order history. Keep this page open.");
       }
     } catch (e) {
       const code = (e as Error).message;
       setRetry(code === "UNKNOWN" ? cmd : undefined);
-      fail(messages[code] || "Не удалось выполнить операцию. Проверьте заказ.");
+      fail(messages[code] || "Request failed. Check your booking.");
       if (order && code !== "UNKNOWN") {
         const latest = await read<Booking>("bookings/" + order.id).catch(
           () => null,
@@ -315,8 +313,8 @@ export default function Checkout({
     else
       fail(
         held
-          ? "Сначала снимите выделение с места, которое хотите заменить."
-          : "Можно выбрать до 10 мест.",
+          ? "Deselect the seat you want to replace first."
+          : "Choose up to 10 seats.",
       );
   }
   const swap = () => {
@@ -337,7 +335,7 @@ export default function Checkout({
         <div>
           <h2>{film(show).title}</h2>
           <small>
-            {day(show)}, {time(show)} · {hallName(show)} · Алматы
+            {day(show)}, {time(show)} · {hallName(show)} · Almaty
           </small>
         </div>
         {held && (
@@ -357,7 +355,7 @@ export default function Checkout({
               disabled={busy}
               onClick={() => execute(retry)}
             >
-              Повторить запрос
+              Retry
             </button>
           ) : (
             (loading || !hall) && (
@@ -368,19 +366,19 @@ export default function Checkout({
                   reload(refresh + 1);
                 }}
               >
-                Обновить
+                Refresh
               </button>
             )
           )}
         </div>
       )}
       {loading || (!hall && updating) ? (
-        !error && <p>Загружаем данные…</p>
+        !error && <p>Loading…</p>
       ) : confirmed && order ? (
         <Tickets order={order} labels={labels} />
       ) : order && !held ? (
         <h3>
-          {order.status === "CANCELLED" ? "Бронь отменена" : "Срок брони истёк"}
+          {order.status === "CANCELLED" ? "Booking cancelled" : "Hold expired"}
         </h3>
       ) : (
         hall && (
@@ -389,10 +387,10 @@ export default function Checkout({
               <div className="between">
                 <h3>
                   {eye
-                    ? "Вид из кресла"
+                    ? "View from your seat"
                     : editing
-                      ? "Замена мест"
-                      : "Выбор мест"}
+                      ? "Change seats"
+                      : "Choose seats"}
                 </h3>
                 {held && (
                   <button
@@ -402,11 +400,11 @@ export default function Checkout({
                   >
                     {eye ? (
                       <>
-                        <Grid2x2 size={17} /> Схема
+                        <Grid2x2 size={17} /> Seat map
                       </>
                     ) : (
                       <>
-                        <Box size={17} /> Вид в 3D
+                        <Box size={17} /> 3D view
                       </>
                     )}
                   </button>
@@ -425,7 +423,7 @@ export default function Checkout({
               )}
               {editing && selectedSeats.length < chosen.length && (
                 <div className="warning">
-                  Новое место уже занято. Выберите другое кресло.{" "}
+                  Someone took that seat. Please choose another.{" "}
                   <button
                     className="text"
                     onClick={() => {
@@ -433,17 +431,17 @@ export default function Checkout({
                       look("");
                     }}
                   >
-                    Снять недоступные места
+                    Remove unavailable seats
                   </button>
                 </div>
               )}
-              {offline && <small>Восстанавливаем связь с залом…</small>}
+              {offline && <small>Reconnecting to the hall…</small>}
             </div>
             <aside>
               <h3>
-                {editing ? "Новые места" : held ? "Ваша бронь" : "Ваш выбор"}
+                {editing ? "New seats" : held ? "Your hold" : "Your selection"}
               </h3>
-              {!chosen.length && <p>Выберите свободные места на схеме.</p>}
+              {!chosen.length && <p>Select available seats on the map.</p>}
               {chosen.map((id) => (
                 <button
                   key={id}
@@ -458,7 +456,7 @@ export default function Checkout({
                 </button>
               ))}
               <div className="total">
-                Итого{" "}
+                Total{" "}
                 <b>{money(order?.totalKzt ?? chosen.length * show.priceKzt)}</b>
               </div>
               {!held ? (
@@ -469,11 +467,11 @@ export default function Checkout({
                     onClick={() => submit()}
                   >
                     <Ticket size={19} />
-                    Забронировать
+                    Hold seats
                   </button>
                   <small>
-                    Одно место · {money(show.priceKzt)}. После бронирования у
-                    вас будет до 5 минут на 3D-обзор и оплату.
+                    Per seat · {money(show.priceKzt)}. You have up to five
+                    minutes to try the 3D view and pay.
                   </small>
                 </>
               ) : editing ? (
@@ -483,17 +481,18 @@ export default function Checkout({
                     disabled={locked || !canSwap || !left}
                     onClick={() => submit("seats")}
                   >
-                    Сохранить замену
+                    Save changes
                   </button>
                   <button
                     disabled={locked}
                     className="secondary"
                     onClick={swap}
                   >
-                    Оставить прежние
+                    Keep original seats
                   </button>
                   <small>
-                    Выберите столько же мест. Прежняя бронь действует до замены.
+                    Choose the same number of seats. Your original seats stay on
+                    hold until you save.
                   </small>
                 </>
               ) : (
@@ -503,25 +502,25 @@ export default function Checkout({
                     disabled={locked || !left}
                     onClick={() => submit("confirm")}
                   >
-                    Оплатить · Демо
+                    Pay · Demo
                   </button>
                   <button
                     className="secondary"
                     disabled={locked || !left}
                     onClick={swap}
                   >
-                    Изменить места
+                    Change seats
                   </button>
                   <button
                     className="cancel"
                     disabled={locked || !left}
                     onClick={() => submit("cancel")}
                   >
-                    Отменить бронь
+                    Cancel hold
                   </button>
                   <small>
-                    Деньги не списываются. После оплаты сменить места нельзя.
-                    Активная бронь доступна в разделе «Мои билеты».
+                    No charge. Seats are final after payment. Find your active
+                    hold in My tickets.
                   </small>
                 </>
               )}
@@ -529,10 +528,10 @@ export default function Checkout({
           </div>
         )
       )}
-      {busy && <p role="status">Обрабатываем запрос…</p>}
+      {busy && <p role="status">Processing…</p>}
       {!updating && (
         <button className="secondary" onClick={close}>
-          Вернуться к афише
+          Back to movies
         </button>
       )}
     </>

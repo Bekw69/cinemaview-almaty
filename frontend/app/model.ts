@@ -2,6 +2,11 @@ export type Show = {
   id: string;
   movieId: string;
   movieTitle: string;
+  artKey: string;
+  genre: string;
+  secondaryGenre: string;
+  ageRating: string;
+  description: string;
   durationMinutes: number;
   startsAt: string;
   hallName: string;
@@ -38,75 +43,22 @@ export type RecordItem = {
   id: string;
   labels: Record<string, string>;
 };
-const films = [
-  {
-    art: "horizon",
-    title: "За горизонтом",
-    genre: "Фантастика",
-    extra: "Приключения",
-    age: "12+",
-    description:
-      "В поисках нового дома для человечества экипаж отправляется к далёкой планете, откуда пришёл загадочный сигнал.",
-  },
-  {
-    art: "pulse",
-    title: "Красная линия",
-    genre: "Боевик",
-    extra: "Драма",
-    age: "16+",
-    description:
-      "Ночные улицы Алматы становятся трассой для двух братьев. К утру только один из них сможет исполнить давнюю мечту.",
-  },
-  {
-    art: "summer",
-    title: "Наше лето",
-    genre: "Мелодрама",
-    extra: "Комедия",
-    age: "12+",
-    description:
-      "Случайная встреча на берегу озера даёт двум давним друзьям шанс переписать финал их последнего школьного лета.",
-  },
-  {
-    art: "island",
-    title: "Тайный лес",
-    genre: "Мультфильм",
-    extra: "Приключения",
-    age: "6+",
-    description:
-      "Маленькая панда с большим рюкзаком идёт за светлячками, чтобы вернуть исчезнувшие звёзды на небо.",
-  },
-  {
-    art: "fog",
-    title: "В тумане",
-    genre: "Триллер",
-    extra: "Детектив",
-    age: "16+",
-    description:
-      "Спустя десять лет следователь возвращается в горный городок. Из леса снова доносится сигнал пропавшей экспедиции.",
-  },
-];
-export const film = (show: Show) =>
-  films.find(
-    (_, i) => show.movieId === "40000000-0000-0000-0000-00000000000" + (i + 1),
-  ) ?? {
-    title: show.movieTitle,
-    art: "horizon",
-    genre: "Кино",
-    extra: "",
-    age: "",
-    description: "",
-  };
+export const film = (show: Show) => ({
+  title: show.movieTitle,
+  art: show.artKey ?? "horizon",
+  genre: show.genre ?? "Film",
+  extra: show.secondaryGenre ?? "",
+  age: show.ageRating ?? "",
+  description: show.description ?? "",
+});
 export const art = (show: Show) => "/films/" + film(show).art + ".webp";
-export const money = (n: number) => n.toLocaleString("ru-RU") + " ₸";
+export const money = (n: number) => n.toLocaleString("en-GB") + " ₸";
 export const duration = (s: Show) =>
-  Math.floor(s.durationMinutes / 60) +
-  " ч " +
-  (s.durationMinutes % 60) +
-  " мин";
+  Math.floor(s.durationMinutes / 60) + "h " + (s.durationMinutes % 60) + "m";
 const format = (
   date: string,
   opts: Intl.DateTimeFormatOptions,
-  locale = "ru-RU",
+  locale = "en-GB",
 ) =>
   new Date(date).toLocaleString(locale, { timeZone: "Asia/Almaty", ...opts });
 export const day = (s: Show) =>
@@ -115,8 +67,8 @@ export const weekday = (s: Show) => format(s.startsAt, { weekday: "short" });
 export const time = (s: Show) =>
   format(s.startsAt, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 export const label = (s: Seat) =>
-  s.rowNumber + " ряд · " + s.seatNumber + " место";
-export const hallName = (s: Show) => s.hallName.replace("Hall ", "Зал ");
+  "Row " + s.rowNumber + " · Seat " + s.seatNumber;
+export const hallName = (s: Show) => s.hallName;
 export function historyItems(): RecordItem[] {
   try {
     return JSON.parse(localStorage.getItem("cv-orders") || "[]");
@@ -171,12 +123,11 @@ export async function send(cmd: Command): Promise<Booking> {
 }
 export const messages: Record<string, string> = {
   HOLD_LIMIT: "You can hold up to 10 seats across all shows. Check My tickets.",
-  SEAT_TAKEN: "Место уже заняли. Выберите другое свободное кресло.",
-  STALE_VERSION: "Заказ изменён в другой вкладке. Проверьте актуальные места.",
-  BOOKING_EXPIRED: "Время брони истекло. Выберите места заново.",
-  SHOWTIME_STARTED: "Сеанс уже начался. Выберите другое время.",
-  UNKNOWN:
-    "Ответ сервера не получен. Повторите запрос, чтобы узнать результат.",
-  MISSING: "Заказ недоступен этому браузеру.",
-  OFFLINE: "Не удалось связаться с кинотеатром. Проверьте подключение.",
+  SEAT_TAKEN: "Someone took that seat. Please choose another.",
+  STALE_VERSION: "Your booking changed in another tab. Check your seats.",
+  BOOKING_EXPIRED: "Your hold expired. Choose your seats again.",
+  SHOWTIME_STARTED: "This show has started. Choose another time.",
+  UNKNOWN: "No response from the server. Retry to check the result.",
+  MISSING: "This booking is unavailable in this browser.",
+  OFFLINE: "Cannot reach the cinema. Check your connection.",
 };

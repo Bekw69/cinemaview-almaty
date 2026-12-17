@@ -38,7 +38,7 @@ type Screen =
   | { kind: "about" }
   | { kind: "film" | "preview"; show: Show }
   | { kind: "order"; show: Show; record?: RecordItem };
-const nav = ["Афиша", "Расписание", "Кинотеатр"];
+const nav = ["Movies", "Showtimes", "Cinema"];
 function Brand() {
   return (
     <span className="brand">
@@ -128,10 +128,10 @@ function Orders({ open }: { open: (item: RecordItem) => void }) {
   useEffect(() => {
     let alive = true;
     const status = {
-      HELD: "Бронь",
-      CONFIRMED: "Куплено",
-      EXPIRED: "Истекла",
-      CANCELLED: "Отменено",
+      HELD: "On hold",
+      CONFIRMED: "Purchased",
+      EXPIRED: "Expired",
+      CANCELLED: "Cancelled",
     };
     for (const item of items)
       read<Booking>("bookings/" + item.id)
@@ -139,7 +139,7 @@ function Orders({ open }: { open: (item: RecordItem) => void }) {
           if (alive) set((old) => ({ ...old, [item.id]: status[b.status] }));
         })
         .catch(() => {
-          if (alive) set((old) => ({ ...old, [item.id]: "Нет связи" }));
+          if (alive) set((old) => ({ ...old, [item.id]: "Offline" }));
         });
     return () => {
       alive = false;
@@ -147,11 +147,11 @@ function Orders({ open }: { open: (item: RecordItem) => void }) {
   }, [items]);
   return (
     <>
-      <h2>Мои билеты</h2>
+      <h2>My tickets</h2>
       <p>
         {items.length
-          ? "Заказы из этого браузера"
-          : "Здесь появятся ваши брони и купленные билеты."}
+          ? "Orders made in this browser"
+          : "Your holds and tickets will appear here."}
       </p>
       <div className="times">
         {items.map((i) => (
@@ -235,10 +235,10 @@ export default function Cinema({ initial }: { initial: Show[] | null }) {
           <div className="tools">
             <button onClick={about} className="city">
               <MapPin size={18} />
-              Алматы
+              Almaty
             </button>
-            <button onClick={tickets} className="my" aria-label="Мои билеты">
-              <Ticket size={20} /> <span>Мои билеты</span>
+            <button onClick={tickets} className="my" aria-label="My tickets">
+              <Ticket size={20} /> <span>My tickets</span>
             </button>
           </div>
         </div>
@@ -256,7 +256,8 @@ export default function Cinema({ initial }: { initial: Show[] | null }) {
             <div className="wrap feature">
               <div className="copy" key={index}>
                 <div className="overline">
-                  <span />В центре внимания
+                  <span />
+                  Spotlight
                 </div>
                 <h1>{film(show).title}</h1>
                 <Details show={show} />
@@ -264,14 +265,14 @@ export default function Cinema({ initial }: { initial: Show[] | null }) {
                 <div className="actions">
                   <button className="primary" onClick={() => feature(show)}>
                     <Ticket size={21} />
-                    Купить билет
+                    Get tickets
                   </button>
                   <button
                     className="glass"
                     onClick={() => push({ kind: "preview", show })}
                   >
                     <Box size={21} />
-                    Зал в 3D
+                    Explore in 3D
                   </button>
                 </div>
               </div>
@@ -281,7 +282,7 @@ export default function Cinema({ initial }: { initial: Show[] | null }) {
                     <button
                       key={s.movieId}
                       onClick={() => setIndex(i)}
-                      aria-label={"Показать " + film(s).title}
+                      aria-label={"Show " + film(s).title}
                       aria-pressed={s === show}
                     />
                   ))}
@@ -289,14 +290,14 @@ export default function Cinema({ initial }: { initial: Show[] | null }) {
                 <div className="arrows">
                   <button
                     className="round"
-                    aria-label="Предыдущий фильм"
+                    aria-label="Previous movie"
                     onClick={() => move(-1)}
                   >
                     <ChevronLeft />
                   </button>
                   <button
                     className="round"
-                    aria-label="Следующий фильм"
+                    aria-label="Next movie"
                     onClick={() => move(1)}
                   >
                     <ChevronRight />
@@ -307,11 +308,11 @@ export default function Cinema({ initial }: { initial: Show[] | null }) {
           </section>
           <section className="wrap listing">
             <div className="sectionHead">
-              <h2>Сейчас в кино</h2>
+              <h2>Now showing</h2>
               <div className="filters">
                 <button
                   className="icon"
-                  aria-label={searching ? "Закрыть поиск" : "Поиск фильма"}
+                  aria-label={searching ? "Close search" : "Search movies"}
                   onClick={() => {
                     toggle(!searching);
                     search("");
@@ -321,11 +322,11 @@ export default function Cinema({ initial }: { initial: Show[] | null }) {
                 </button>
                 <label className="select">
                   <select
-                    aria-label="Жанр"
+                    aria-label="Genre"
                     value={genre}
                     onChange={(e) => setGenre(e.target.value)}
                   >
-                    <option value="">Все жанры</option>
+                    <option value="">All genres</option>
                     {Array.from(
                       new Set(
                         movies.flatMap((s) => [film(s).genre, film(s).extra]),
@@ -345,7 +346,7 @@ export default function Cinema({ initial }: { initial: Show[] | null }) {
                 className="search"
                 autoFocus
                 type="search"
-                placeholder="Название фильма"
+                placeholder="Movie title"
                 value={query}
                 onChange={(e) => search(e.target.value)}
               />
@@ -361,7 +362,7 @@ export default function Cinema({ initial }: { initial: Show[] | null }) {
                     <img src={art(s)} alt="" />
                     <span className="age">{film(s).age}</span>
                     <span className="hover">
-                      <Ticket /> Выбрать сеанс
+                      <Ticket /> See showtimes
                     </span>
                   </div>
                   <strong>{film(s).title}</strong>
@@ -373,7 +374,7 @@ export default function Cinema({ initial }: { initial: Show[] | null }) {
             </div>
             {!visible.length && (
               <p>
-                Фильмов с такими параметрами нет.{" "}
+                No movies match these filters.{" "}
                 <button
                   className="text"
                   onClick={() => {
@@ -381,7 +382,7 @@ export default function Cinema({ initial }: { initial: Show[] | null }) {
                     search("");
                   }}
                 >
-                  Сбросить фильтры
+                  Clear filters
                 </button>
               </p>
             )}
@@ -391,21 +392,21 @@ export default function Cinema({ initial }: { initial: Show[] | null }) {
         <div className="wrap empty">
           <h2>
             {initial
-              ? "Нет предстоящих сеансов"
-              : "Расписание временно недоступно"}
+              ? "No upcoming shows"
+              : "Showtimes temporarily unavailable"}
           </h2>
           <button className="primary" onClick={() => location.reload()}>
-            Обновить
+            Refresh
           </button>
         </div>
       )}
       <footer className="wrap">
-        <span>© CinemaView · Алматы</span>
-        <span>Учебный кинотеатр · Демооплата</span>
+        <span>© CinemaView · Almaty</span>
+        <span>Demo cinema · Simulated payment</span>
       </footer>
       <div className="mobileNav">
         {navLinks}
-        <button onClick={tickets}>Билеты</button>
+        <button onClick={tickets}>Tickets</button>
       </div>
       <dialog
         ref={dialog}
@@ -422,12 +423,12 @@ export default function Cinema({ initial }: { initial: Show[] | null }) {
           <div className="modalTop">
             {stack.length > 1 ? (
               <button onClick={back}>
-                <ArrowLeft size={18} /> Назад
+                <ArrowLeft size={18} /> Back
               </button>
             ) : (
               <Brand />
             )}
-            <button className="round" aria-label="Закрыть" onClick={close}>
+            <button className="round" aria-label="Close" onClick={close}>
               <X size={20} />
             </button>
           </div>
@@ -446,12 +447,12 @@ export default function Cinema({ initial }: { initial: Show[] | null }) {
                 <Details show={page.show} />
                 <p>{film(page.show).description}</p>
               </div>
-              <h3>Выберите сеанс</h3>
+              <h3>Choose a showtime</h3>
             </>
           )}
           {(page?.kind === "schedule" || page?.kind === "film") && (
             <>
-              {page.kind === "schedule" && <h2>Расписание</h2>}
+              {page.kind === "schedule" && <h2>Showtimes</h2>}
               {shows.some(
                 (s) =>
                   page.kind === "schedule" || s.movieId === page.show.movieId,
@@ -466,24 +467,24 @@ export default function Cinema({ initial }: { initial: Show[] | null }) {
                   open={open}
                 />
               ) : (
-                <p>Сеансы закончились</p>
+                <p>No more shows</p>
               )}
             </>
           )}
           {page?.kind === "about" && (
             <>
-              <h2>CinemaView Алматы</h2>
+              <h2>CinemaView Almaty</h2>
               <p>
-                Один демонстрационный зал, 8 рядов и 96 кресел. Модель зала
-                приблизительная. Сеансы указаны по времени Алматы.
+                Our demo hall has 96 seats in eight rows. The 3D model is
+                approximate. All showtimes use Almaty time.
               </p>
               <p>
-                Выберите места и забронируйте их на пять минут. До оплаты можно
-                посмотреть на экран из своего кресла и поменять место. Оплата
-                учебная, деньги не списываются.
+                Hold your seats for up to five minutes. Before you pay, check
+                the view from your seat and switch seats if you like. Payment is
+                simulated. You will not be charged.
               </p>
               <button className="primary" onClick={schedule}>
-                <CalendarDays /> Расписание
+                <CalendarDays /> Showtimes
               </button>
             </>
           )}
@@ -496,11 +497,11 @@ export default function Cinema({ initial }: { initial: Show[] | null }) {
           )}
           {page?.kind === "preview" && (
             <>
-              <h2>Зал в 3D</h2>
+              <h2>Explore in 3D</h2>
               <Viewer show={page.show} />
               <button className="primary" onClick={() => feature(page.show)}>
                 <TicketCheck />
-                Выбрать сеанс
+                See showtimes
               </button>
             </>
           )}

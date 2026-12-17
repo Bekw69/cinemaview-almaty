@@ -21,15 +21,6 @@ public class DemoSchedule {
     public void extend() {
         db.execute(
                 """
-INSERT INTO movies (id,title,duration_minutes) VALUES
-    ('40000000-0000-0000-0000-000000000002','Demo: Redline',99),
-    ('40000000-0000-0000-0000-000000000003','Demo: Summer by the Lake',105),
-    ('40000000-0000-0000-0000-000000000004','Demo: The Hidden Forest',92),
-    ('40000000-0000-0000-0000-000000000005','Demo: In the Mist',101)
-ON CONFLICT (id) DO NOTHING
-""");
-        db.execute(
-                """
 WITH added AS (
     INSERT INTO showtimes (id,layout_version_id,movie_id,starts_at,base_price_kzt)
     SELECT gen_random_uuid(), v.id, ('40000000-0000-0000-0000-00000000000' || movie_no)::uuid,
