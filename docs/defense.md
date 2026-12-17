@@ -1,60 +1,57 @@
-# Демонстрация CinemaView
+# Live defense walkthrough
 
-## Покупка в браузере
+## Before the call
 
-Откройте [афишу](http://127.0.0.1:3000) в обычном и приватном окнах. Перейдите к одному сеансу в обоих. В первом забронируйте кресло. Во втором оно станет недоступным. Покажите вид из кресла и выберите «Изменить места». Выберите другое место, посмотрите его в 3D и сохраните замену. Убедитесь, что таймер продолжил отсчёт, а второе окно показывает свободное старое кресло. Проведите демооплату и откройте QR-билет через «Мои билеты».
+Run the [startup command](../README.md) early. Check `docker compose ps`, the [sales source](http://127.0.0.1:8080/api/analytics/sales) and [Grafana](http://127.0.0.1:3001/d/cinemaview). Open the same future show in two independent browser sessions. Leave time for the graph to collect samples. Avoid benchmarking during the presentation.
 
-Для объяснения используйте три связи. Карта мест обновляется через SSE. Блокировки PostgreSQL защищают от двойной продажи. Подтверждение через outbox и Kafka приводит к выпуску билетов. Учебный QR содержит идентификатор билета, проверка на входе в кинотеатр не реализована.
+## Five-minute demonstration
 
-## Основной сценарий
-
-Запустите приложение по [README](../README.md) и откройте [состояние](http://127.0.0.1:8080/actuator/health). В другом PowerShell из корня репозитория выполните
+1. **The problem.** Show the [architecture](architecture.md). Two people can see the same seat as free. The primary database decides which buyer can hold it.
+2. **The race.** Hold a seat in the first window. The second viewer should see it become unavailable. Show `onlyOneOfFiftyConcurrentBuyersWins` and the [k6 results](load.md).
+3. **The view.** Drag the 3D camera, change seats and verify that the clock did not reset. Explain how a failed move preserves the original seat.
+4. **The sale.** Confirm once, reopen My tickets and check the sales report. Explain why a ticket may arrive after confirmation.
+5. **The evidence.** Show the pending outbox, sales and latency panels. Run the following commands from the root in PowerShell. The Python scenario creates one additional demo sale.
 
 ```powershell
 python scripts/demo.py
-Get-Content scripts/inspect.sql | docker compose exec -T postgres psql -U cinemaview -v ON_ERROR_STOP=1
+Get-Content scripts/inspect.sql | docker compose exec -T postgres psql -U cinemaview -d cinemaview
 ```
 
-Два гостя удерживают разные кресла. Попытка перенести первую бронь на занятое кресло возвращает 409 и сохраняет исходное место. Затем скрипт меняет кресло без изменения срока и дважды подтверждает с одним ключом. Должен появиться один билет. При каждом запуске скрипта в демонстрационной базе остаётся покупка. SQL показывает общие итоги всех запусков.
+Use your configured DB_USER if different. Look for streaming replication, the pending event count and the partition selected by a showtime predicate. Replication lag can be zero on an idle system.
 
-В режиме api можно остановить worker перед демонстрацией и запустить его после появления строки о замене. Скрипт ждёт билет до 30 секунд. Если запуск длится дольше, проверьте запись в tickets через SQL. Повторный запуск всего сценария создаст новую покупку.
+## Failure rehearsal
 
-## Сбои и конкуренция
+Only run these experiments on a local demo. Restore each service before moving on.
+
+| Experiment | Expectation | Recovery |
+| --- | --- | --- |
+| `docker compose stop standby` | Sales returns PRIMARY_FALLBACK. Booking remains on the primary | `docker compose up -d --wait standby` and check for REPLICA |
+| `docker compose stop worker` then buy a ticket | The order is confirmed. The worker has yet to issue the ticket | `docker compose start worker` and refresh the order after consumers catch up |
+| `docker compose stop kafka` with API already running, then confirm | The transaction commits and the pending count increases | `docker compose start kafka` and watch the publisher retry |
+
+A primary outage stops writes. Never promote a stale standby by simply changing the booking URL. The local stack has no automatic database failover.
+
+## Questions for both participants
+
+- **Why use an outbox?** A database commit and a broker send can fail independently. Storing the event with the payment makes the delivery intent durable.
+- **Why lock seats in UUID order?** Consistent ordering prevents a cycle when two requests need overlapping seats. Both requests validate after acquiring the locks.
+- **Why exclude the replica from checkout?** Asynchronous replay can show a seat as free after another buyer has taken it.
+- **Why two partition keys?** Kafka groups events by booking to preserve their order. PostgreSQL groups sales by showtime to prune partitions for reports.
+- **What happens after repeated failures?** Processing exceptions trigger bounded retries and then quarantine. A database outage can also prevent quarantine. In that case the consumer must retry without losing the record.
+- **What would you change live?** Trace the ten-seat limit through controller validation, the transactional quota, the interface and regression tests. Explain how to change all four consistently.
+
+## Verification commands
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\backend.ps1 -Action test
+Set-Location backend
+.\mvnw.cmd -B verify
+Set-Location ..\frontend
+npm ci
+npm run check
+npm run build
+npx playwright install chromium
+npm test
+Set-Location ..
 ```
 
-В BookingIntegrationTests покажите три проверки.
-
-- onlyOneOfFiftyConcurrentBuyersWins отправляет 50 запросов на одно кресло. Допускается один ответ 201 и 49 ответов 409.
-- checkoutSurvivesUnavailableBroker приостанавливает отдельный Kafka-контейнер во время подтверждения. В БД остаётся ожидающее событие. После возобновления проверяется билет и отметка отправки.
-- ticketWorkerCatchesUpAfterRestart останавливает обработчик билетов. Вторая группа продолжает обрабатывать продажи. После запуска первой группы появляется билет.
-
-Дополнительно проверяются одновременная отмена и оплата, повтор команды восемью запросами, просрочка, изменение мест через SSE, повторы Kafka и обработка некорректного JSON. Каждый запуск использует временные PostgreSQL и Kafka. В CI нужен Docker с поддержкой паузы контейнера.
-
-## Репликация и партиции
-
-После запуска основного PostgreSQL выполните
-
-```powershell
-docker compose --profile replica up -d --wait standby
-docker compose exec -T standby psql -h 127.0.0.1 -Atc "SELECT pg_is_in_recovery(), count(*) FROM tickets"
-Get-Content scripts/inspect.sql | docker compose exec -T postgres psql -U cinemaview
-```
-
-Первое значение t на standby подтверждает режим восстановления. В pg_stat_replication ожидаются streaming и async. Метрика lag_bytes показывает разницу между отправленной и применённой позициями WAL на момент измерения. На защите объясните, почему отстающая реплика не может решать, кому продать кресло.
-
-В EXPLAIN для суммы продаж по конкретному сеансу виден один из четырёх разделов sales. Для выборки мест на малой таблице PostgreSQL может предпочесть последовательное чтение. В проверенном локальном плане на 2304 строках инвентаря отобраны 96 мест и исключены 2208. Время выполнения этого SQL без HTTP составило 0,271 мс в одном прогоне.
-
-## Нагрузка
-
-При запущенном API и Docker Desktop выполните
-
-```powershell
-Get-Content scripts/catalog-load.js -Raw | docker run --rm -i grafana/k6:1.4.2 run --quiet -
-```
-
-15 декабря 2026 года на локальном Windows-стенде с Java 21, Docker Desktop, PostgreSQL 18.7 и Kafka 4.2.0 проведён тест чтения. 20 виртуальных пользователей запрашивали схему одного зала в течение 20 секунд с паузой 200 мс. Получено 1753 успешных проверки схемы с 96 местами. С двумя подготовительными запросами выполнено 1755 HTTP-запросов, 0 ошибок, средняя задержка 28,22 мс, p95 46,23 мс. Порог теста p95 меньше 500 мс задан проектом.
-
-Этот сценарий измеряет чтение при заданной нагрузке. Предельная пропускная способность продаж не исследовалась. Локальный [Prometheus endpoint](http://127.0.0.1:8080/actuator/prometheus) показывает метрики HTTP и cinema_outbox_pending. Счётчики публикаций и ошибок появляются после соответствующих событий.
+Use JDK 21 and Node.js 24 for these local checks. Keep the Compose stack running for browser tests. The three flows cover mobile selection, cross-browser SSE updates and a complete 3D booking with ticket restoration. Browser checkout consumes a seat on the demo schedule.

@@ -1,38 +1,21 @@
-# Сверка с требованиями High Load Applications
+# High Load Applications evidence map
 
-Проверено 15 декабря 2026 года для [версии backend b7c09c7](https://github.com/Bekw69/cinemaview-almaty/commit/b7c09c7). Основание — [задание Canvas](https://canvas.narxoz.kz/courses/7425/assignments/174259). Состояние кода и результаты проверок приведены отдельно от оценки преподавателя.
+[Course assignment](https://canvas.narxoz.kz/courses/7425/assignments/174259) · [Backend CI](https://github.com/Bekw69/cinemaview-almaty/actions/workflows/backend.yml) · [Frontend CI](https://github.com/Bekw69/cinemaview-almaty/actions/workflows/frontend.yml)
 
-| Тема | Реализация и проверка |
-| --- | --- |
-| Foundations | Раздельные роли API и worker, конфигурация Compose, контроль состояния, сборка в CI |
-| Data Models and Query Languages | Сеансы привязаны к версии зала. Бронь, состав, оплата и билет связаны внешними ключами. Запросы jOOQ параметризованы |
-| Storage and Retrieval | Миграции Flyway, постоянные тома primary и Kafka, индексы на ожидающие события и сроки, EXPLAIN ANALYZE в inspect.sql |
-| Encoding Formats | HTTP JSON, SSE, версия и тип события BookingConfirmed. Некорректные сообщения попадают в failed_events |
-| Replication | Проверена потоковая асинхронная реплика PostgreSQL. Демонстрационная реплика размещена на одном хосте с primary |
-| Partitioning | Четыре хеш-раздела sales по showtime_id, план запроса с отсечением разделов. У топика три партиции с ключом bookingId |
-| Transactions | READ COMMITTED, блокировки строк, атомарная замена, оплата и outbox. Для чтения схемы используется REPEATABLE READ |
-| Distributed Systems | Kafka и независимые группы. Проверены остановка потребителя, недоступность брокера, повторная доставка и восстановление |
-| Consistency and Consensus | Изменения мест выполняются на primary, билеты и статистика обновляются асинхронно. Роль KRaft разобрана в архитектуре. На одном контроллере нет отказоустойчивого кворума |
-| Event-Driven Architecture | Публикатор outbox, два потребителя, фиксация offset после обработки, уникальные ключи для защиты от дублей |
+The weights below describe the review criteria. The instructor assigns the marks.
 
-## Что показать по критериям
-
-| Критерий | Вес | Где смотреть |
+| Area | Weight | Evidence to demonstrate |
 | --- | ---: | --- |
-| Архитектура | 10 | [Диаграмма и решения](architecture.md) |
-| Данные и хранение | 15 | SQL миграции V1 и V3, локальная V2, scripts/inspect.sql |
-| Форматы | 5 | [HTTP и SSE](api.md), Confirmation.java |
-| Репликация и партиционирование | 10 | [Демонстрация standby и EXPLAIN](defense.md) |
-| Транзакции и согласованность | 15 | BookingService и проверки гонок |
-| Распределённые системы | 10 | checkoutSurvivesUnavailableBroker и ticketWorkerCatchesUpAfterRestart |
-| События | 15 | OutboxPublisher и ConfirmationConsumers |
-| Функциональность | 10 | Веб-интерфейс, frontend/tests/flow.spec.ts и python scripts/demo.py |
-| Демонстрация и объяснение | 10 | [Сценарий защиты](defense.md) и самостоятельное объяснение каждым участником |
+| Architecture | 10 | [Deployment diagram](architecture.md), API and worker profiles, Dockerfiles and health checks |
+| Data modelling, queries and storage | 15 | [Migrations](../backend/src/main/resources/db), layout versions, constraints, parameterized jOOQ SQL, partial indexes and persistent volumes |
+| Encoding | 5 | [HTTP and events](api.md), JSON, SSE, versioned Kafka payload and rejection of incompatible records |
+| Replication and partitioning | 10 | Standby reporting, source fallback, Kafka partitions, hash-partitioned sales and [query plans](../scripts/inspect.sql) |
+| Transactions and consistency | 15 | [Seat locks and atomic swaps](booking-flow.md), isolation levels, idempotency and 50 simultaneous buyers |
+| Distributed systems | 10 | Broker outage, worker recovery, replay, asynchronous replication and single-controller KRaft limits |
+| Event-driven architecture | 15 | Transactional outbox, two consumer groups, bounded processing retries and quarantine |
+| Implementation | 10 | [Tests](../backend/src/test/java/kz/cinemaview/backend), [browser flows](../frontend/tests/flow.spec.ts), [write load](load.md) and Grafana |
+| Demonstration and explanation | 10 | [Live walkthrough and questions](defense.md) for both presenters |
 
-Локальный Maven verify прошёл 19 интеграционных тестов. Проверку на GitHub можно открыть [по ссылке на запуск](https://github.com/Bekw69/cinemaview-almaty/actions/workflows/backend.yml). Данные нагрузки и ограничения приведены в сценарии защиты.
+## Submission checklist
 
-## До сдачи
-
-Подготовить доступ преподавателя к репозиторию, проверить запуск с чистого окружения и отрепетировать объяснение каждым участником. Максимум два участника. Каждый загружает свою сдачу в Canvas. Этот документ не подтверждает отправку.
-
-Веб-интерфейс подключён к API. Доступны 2D-схема, обзор в Three.js и покупка демобилетов. Для точной модели реального зала нужны замеры. Для публичного сервиса дополнительно потребуются управление доступом, реальная оплата, защита от массовых броней и эксплуатационная подготовка.
+The team has two participants. Each participant should check access to the repository and submit their own entry in Canvas. Rehearse the booking path and a small code change. This guide does not record a Canvas submission.

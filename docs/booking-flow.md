@@ -1,50 +1,30 @@
-# Бронирование и просмотр в 3D
+# Booking lifecycle
 
-Бронирование и демопокупка реализованы через [API](api.md). В афише доступен общий вид зала. Просмотр от первого лица открывается после бронирования.
+```mermaid
+stateDiagram-v2
+    [*] --> HELD: Reserve free seats
+    HELD --> HELD: Replace the same number of seats
+    HELD --> CANCELLED: Cancel
+    HELD --> EXPIRED: Deadline reached
+    HELD --> CONFIRMED: Simulated payment
+```
 
-## Временная бронь
+## One seat, one buyer
 
-Пользователь выбирает места на 2D-схеме и запрашивает бронь. Сервер проверяет доступность и удерживает места на пять минут. Срок определяется временем БД; таймер браузера является отображением этого срока.
+A write runs at READ COMMITTED. An owner hash and request UUID identify a command. A concurrent duplicate waits for the first transaction. Matching retries receive the saved response. Different input under the same key produces `KEY_REUSED`.
 
-Бронирование нескольких мест атомарно: либо удерживаются все запрошенные места, либо ни одно. Блокировки строк берутся в стабильном порядке. Одно место имеет отдельное состояние для каждого сеанса.
+Creation takes a transaction-scoped advisory lock for the guest before counting active seats across shows. The next statement sees prior committed holds. A guest can hold up to ten seats. Rotating guest tokens bypasses the per-guest limit.
 
-## Просмотр
+The database locks the selected inventory rows in UUID order. A second buyer waits and rechecks availability after the winner commits. The API uses database time, caps the hold at five minutes or show start and calculates the amount from the stored price.
 
-После бронирования доступен обзор из каждого выбранного кресла. Пользователь может пропустить 3D и продолжить покупку. Просмотр альтернативы не удерживает новое место и не освобождает исходное.
+## View and move
 
-Положение камеры определяется координатами кресла, высотой глаз, направлением и выбранным углом обзора. Геометрия должна учитывать экран, подъём рядов и проходы. Пока размеры не проверены, обзор обозначается как приблизительный.
+The browser places the Three.js camera at the selected seat coordinates plus eye height. The 3D view has no authority over availability. A replacement requires the current version and the same number of seats. The service locks the booking and the union of old and new seat IDs. It checks expiry again after waiting. Any conflict rolls back the whole change. A successful move increments the version and preserves the deadline.
 
-Модель зала и список кресел связаны с одной версией схемы. 2D и 3D используют одинаковые идентификаторы мест. Для маломощных устройств и пользователей клавиатуры доступна полноценная 2D-схема.
+The expiry task claims batches of up to 100 due bookings with `SKIP LOCKED`. Release targets only inventory still held by that booking. A delayed cleanup cannot free a replacement owner's seat.
 
-## Смена места
+## Confirm and collect
 
-Команда замены включает идентификатор брони, ожидаемую версию, полный новый набор кресел той же длины и ключ идемпотентности.
+Confirmation verifies ownership and version, marks inventory SOLD and records the payment and outbox event in the same transaction. A confirmed order can precede its tickets. Reloading the order retrieves the tickets once the worker catches up.
 
-В одной транзакции сервер:
-
-1. Проверяет владельца, активность и версию брони.
-2. Блокирует затрагиваемые строки в стабильном порядке.
-3. Проверяет доступность нового места и рассчитывает стоимость по серверным данным.
-4. Переносит удержание и освобождает старое место.
-5. Обновляет состав, стоимость и версию брони.
-
-Если новое место занято, транзакция не меняет исходную бронь. Срок удержания не продлевается при замене. Устаревший запрос из другой вкладки получает конфликт версии и актуальное состояние.
-
-## Подтверждение
-
-Подтверждение повторно проверяет срок, владельца и состав брони. Запрос имеет ключ идемпотентности. Подтверждённый заказ и событие записываются атомарно. Билет создаётся отдельным обработчиком; интерфейс показывает состояние подготовки билета.
-
-Первая реализация использует демонстрационную оплату. Для внешнего провайдера потребуется отдельный протокол: проверенные уведомления, идемпотентность, сверка платежей и правило возврата при позднем успехе после освобождения мест. Внешний платёж нельзя включить в локальную транзакцию PostgreSQL.
-
-Смена после оплаты — отдельная операция обмена с правилами цены и доступности. Она не входит автоматически в смену временной брони.
-
-## Критерии корректности
-
-- Конкурирующие запросы не получают активную бронь одного кресла на один сеанс.
-- Проигранная попытка замены сохраняет исходную бронь, пока она не истекла.
-- Одновременные подтверждение, замена и истечение срока имеют однозначный результат.
-- Повтор команды не создаёт новый заказ.
-- Повтор события не создаёт новый билет.
-- Просроченная бронь не подтверждается; состояние освобождается независимо от открытой страницы пользователя.
-- После переподключения интерфейс получает актуальный снимок доступности.
-- Сбой брокера после записи заказа не теряет событие из outbox.
+Malformed or unsupported events go to `failed_events`. Retryable handler failures get three retries at one-second intervals before quarantine. If quarantine storage also fails, the error propagates so the offset cannot advance silently. Investigate the cause and reconcile the saved confirmation before replay. Quarantine alone does not issue the missing ticket.

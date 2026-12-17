@@ -1,33 +1,13 @@
-# Часть 1: backend, PostgreSQL и каталог
+# Trace one booking
 
-## Как проходит запрос
+Start with the [local stack](../../README.md). From the project root, run `python scripts/demo.py`. It buys one simulated ticket and demonstrates a rejected move, cancellation, successful replacement and replay.
 
-`GET /api/cinemas` принимает `CatalogController`. Он вызывает `CatalogRepository`, который выполняет параметризованные SQL-запросы через jOOQ. Результат преобразуется в Java records из `CatalogViews` и сериализуется в JSON.
+1. Open [BookingController](../../backend/src/main/java/kz/cinemaview/backend/booking/BookingController.java). Find the validated request body, bearer header and idempotency key.
+2. Follow `apply` in [BookingService](../../backend/src/main/java/kz/cinemaview/backend/booking/BookingService.java). Locate command deduplication, owner and inventory locks, version checks and the stored response.
+3. Compare `payAndEnqueue` with [OutboxPublisher](../../backend/src/main/java/kz/cinemaview/backend/events/OutboxPublisher.java). Identify which work is inside checkout and which can retry after commit.
+4. Find both listeners in [ConfirmationConsumers](../../backend/src/main/java/kz/cinemaview/backend/events/ConfirmationConsumers.java). Explain why delivery can repeat and why a second ticket does not appear.
+5. Read the [integration tests](../../backend/src/test/java/kz/cinemaview/backend/BookingIntegrationTests.java). Predict the winner count for a contested seat, then run the test.
 
-Контроллер отвечает за HTTP-маршруты, repository — за чтение БД, а records — за форму ответа. Пока у каталога нет изменяемых бизнес-операций, отдельный service-слой не добавлен. Бронирование получит свой service с транзакционными правилами.
+## Local development
 
-На этом этапе jOOQ выполняет явные параметризованные SQL-запросы. Генерация Java-классов из схемы ещё не подключена; это отдельное улучшение сборки, а не уже реализованная гарантия.
-
-## Почему исправился health endpoint
-
-В исходном `pom.xml` не было `spring-boot-starter-actuator`. Поэтому приложение запускалось, но маршрут `/actuator/health` отсутствовал. Добавление Actuator регистрирует маршрут. Теперь health также проверяет доступность PostgreSQL. Liveness проверяется по `/actuator/health/liveness`.
-
-## Зачем Flyway
-
-Миграция `V1` создаёт схему с внешними ключами, уникальностью и проверками значений. При повторном запуске Flyway проверяет историю миграций и не создаёт таблицы заново.
-
-Локальный профиль дополнительно загружает `V2` с вымышленными данными: один кинотеатр, один зал, 96 кресел и один сеанс. Для реальной среды используется отдельная БД и явно выбранный профиль без локальных данных. Применённые миграции не редактируются после появления общих сред: изменения оформляются новой миграцией.
-
-## Почему кресло связано с версией схемы
-
-Расположение кресел может измениться. Сеанс ссылается на конкретную версию схемы, чтобы новая модель не меняла старые места и билеты. Составные внешние ключи не позволяют добавить к сеансу кресло из чужой версии зала.
-
-Координаты в метрах: X — поперёк зала, Y — вверх, экран находится на Z=0. Для камеры есть высота глаз. Данные `demo=true` и `geometryVerified=false` показывают, что схема приблизительная.
-
-## Что проверяется автоматически
-
-Проверки поднимают отдельный PostgreSQL через Testcontainers, применяют миграции и обращаются к API через настоящий HTTP. Локальная пользовательская БД не очищается и не используется как тестовая.
-
-Проверяются health, каталог, вместимость, цена и время сеанса, координаты кресел, HTTP 400/404, запрет дублирования места и запрет кресла из чужой схемы.
-
-Бронирование, Kafka, оплата, frontend и отображение 3D к этой части ещё не относятся.
+Use JDK 21, Docker Desktop and the Maven wrapper. From the root run `powershell -ExecutionPolicy Bypass -File .\scripts\backend.ps1 -Action test`. The tests create temporary PostgreSQL and Kafka containers. For an IDE launch, first stop the Compose API and worker to avoid duplicate processes. Start PostgreSQL and Kafka, then run BackendApplication with the local profile from the backend directory. The default local process combines the web server and consumers. Configure REPLICA_URL only when a reachable standby exists.

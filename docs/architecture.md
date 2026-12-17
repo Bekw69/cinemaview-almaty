@@ -1,55 +1,38 @@
-# Архитектура CinemaView
-
-Один Maven-проект поддерживает общий запуск и раздельный запуск API и worker. В раздельном режиме два процесса используют одну схему PostgreSQL. Доступ к веб-маршрутам имеет только API.
+# Architecture
 
 ```mermaid
 flowchart LR
-    Browser["React, 2D и Three.js"] <-->|JSON и SSE| Client["Next.js на порту 3000"]
-    Client -->|JSON| API["Spring Boot API"]
-    API -->|SSE seats| Client
-    API -->|jOOQ, транзакция| DB[("PostgreSQL primary")]
-    DB -.->|WAL, опционально| Replica[("Read-only standby")]
-    DB -->|outbox| Publisher["Публикатор внутри API"]
-    Publisher -->|BookingConfirmed v1| Kafka["Kafka, 3 партиции"]
-    Kafka -->|tickets-v1| Tickets["Worker, билеты"]
-    Kafka -->|sales-v1| Sales["Worker, продажи"]
-    Tickets -->|tickets| DB
-    Sales -->|sales, 4 раздела| DB
+    B[Browser and Three.js] -->|HTTPS or local HTTP| W[Next.js]
+    W -->|JSON and SSE| A[Spring Boot API]
+    A -->|booking transactions| P[(PostgreSQL primary)]
+    P -->|WAL streaming| R[(Read-only standby)]
+    A -->|sales summary| R
+    P -->|pending outbox rows| A
+    A -->|booking ID key| K[Kafka]
+    K --> T[Ticket consumer]
+    K --> S[Sales consumer]
+    T --> P
+    S --> P
+    M[Prometheus] -->|scrape| A
+    G[Grafana] --> M
 ```
 
-## Веб-клиент
+## Where consistency matters
 
-Next.js на сервере читает расписание, а браузер получает обновления сеанса через прокси того же сайта. Ключ гостя находится в HttpOnly-cookie и добавляется к запросам заказов на сервере. В локальном хранилище остаются идентификаторы заказов, описания сеансов и подписи мест. При повторном открытии заказа клиент читает его актуальный статус через API.
+The API and worker run the same image with different Spring profiles. They share one PostgreSQL schema. This lets the worker validate confirmations against the outbox and enforce foreign keys. It also couples migrations, permissions and availability. The API runs the outbox publisher. The worker hosts two independent Kafka consumer groups.
 
-Схема и 3D-вид получают одну версию зала. При выборе кресла камера переходит в точку (xM, yM + eyeHeightM, zM) и направляется в центр экрана. Геометрия подлокотников, спинок и сидений повторно используется через InstancedMesh. Three.js загружается по запросу, кадры пересчитываются при изменении ракурса или размера окна.
+Flyway V1 defines cinemas, halls, versioned layouts, seats and per-show inventory. V3 adds orders, commands, payments, the outbox, tickets, sales and failed events. V4 stores film metadata. Local-only V2 and V5 seed the fictional cinema and programme. The scheduler extends the local calendar hourly. Existing shows retain their layout version.
 
-## Решения по данным
+Every booking reads and writes the primary. The map uses REPEATABLE READ so geometry and seat state share a snapshot. SSE sends full snapshots on change, polling once per watched show each second. A heartbeat keeps idle streams active. A failed send removes that viewer, leaving other streams active.
 
-Java 21 и Spring Boot объединяют обработку запросов, транзакций и Kafka. Flyway применяет DDL, jOOQ выполняет параметризованный SQL. Кодогенерация jOOQ не включена. Сеанс хранит версию схемы зала. Составные внешние ключи исключают добавление кресла из чужой версии. Схема читается в REPEATABLE READ, поэтому описание экрана и состояние кресел соответствуют одному снимку.
+## Where delay is acceptable
 
-При создании заказа клиент передаёт только идентификаторы. Тариф фиксируется из сеанса. У заказа есть секрет гостя в виде хеша, версия и срок до пяти минут. Состав хранится в booking_items. Текущее состояние места принадлежит единственной строке showtime_seats на пару сеанс и кресло.
+Compose starts an asynchronous standby on port 5433 in the primary container's network namespace. A separate read-only pool checks `pg_is_in_recovery()` when querying total sales. Reports identify the active path as REPLICA, PRIMARY_FALLBACK or PRIMARY. The standby holds a temporary base backup on the same machine. It cannot protect against host loss. Automatic promotion would require independent failure domains and fencing of the former primary.
 
-## Что происходит при гонке
+The API writes a JSON confirmation with schema version 1. The publisher claims pending rows with `FOR UPDATE SKIP LOCKED`, leases them for 15 seconds and waits for Kafka outside the database lock. It marks delivery after acknowledgement. A crash between those steps can duplicate a message. The unique ticket and sales keys make redelivery safe.
 
-1. В READ COMMITTED команда занимает ключ в booking_commands. Уникальность пары владелец и ключ сериализует повторы. Отпечаток учитывает операцию, объект, версию и отсортированные кресла. При откате запись исчезает. Успех хранит исходный JSON для повторного ответа.
-2. Изменение существующей брони блокирует её строку. Сервер проверяет принадлежность, статус и версию.
-3. SELECT FOR UPDATE блокирует объединение старых и новых мест в порядке UUID. Сервер проверяет доступность и время БД после ожидания. Все изменения выполняются внутри одной транзакции. Сбой откатывает их целиком. Другой клиент после ожидания видит уже занятое место.
-4. По истечении срока место сразу доступно для новой брони. Фоновая очистка каждые пять секунд использует SKIP LOCKED и сверяет booking_id. Это защищает нового владельца при запоздалой очистке. При отмене или подтверждении версия меняется, и параллельная команда со старой версией получает конфликт.
+Kafka routes each booking ID to one of three partitions. Each consumer group reads the entire topic. Sales use four PostgreSQL hash partitions by showtime ID so a report for one show can prune unrelated partitions. A single Kafka node runs both broker and KRaft controller roles. Three partitions on one broker give ordering and parallelism without broker redundancy.
 
-## Доставка и восстановление
+## Operations
 
-Подтверждение переводит кресла в SOLD и заказ в CONFIRMED, записывает одну демонстрационную оплату и событие в outbox. Commit выполняется до обращения к Kafka. Публикатор резервирует строку на 15 секунд и отпускает блокировку до сетевого вызова. После подтверждения брокера отмечает отправку. При ошибке повторяет с задержкой до 32 секунд. Сбой между доставкой и отметкой допускает дубли.
-
-Топик `cinemaview.confirmations.v1` использует bookingId как ключ. Контракт JSON включает eventId, type, schemaVersion, occurredAt, bookingId, bookingVersion, showtimeId, seatIds и amountKzt. Сейчас на заказ создаётся одно событие BookingConfirmed. Порядок Kafka ограничен партицией. Несовместимое изменение потребует новой версии контракта.
-
-Две группы читают сообщения независимо. Worker сверяет содержимое со строкой outbox, поэтому при повторном чтении эта история должна быть доступна. Offset сохраняется после успешного возврата из транзакционного обработчика. Повтор после сбоя безопасен благодаря уникальности пары заказ и кресло в tickets, пары сеанс и заказ в sales и ON CONFLICT DO NOTHING. Некорректные события фиксируются в failed_events с координатами сообщения. Сбой доступа к БД вызывает повтор, что может задержать остальные записи этой партиции.
-
-## Границы гарантий
-
-Все решения о местах принимаются на primary. Опциональная физическая реплика получает WAL асинхронно, может отставать и при запуске копируется заново. Она размещена на той же машине. Автоматическое переключение, отдельный домен отказа и резервное копирование требуют другой конфигурации.
-
-Таблица sales разбита на четыре раздела по хешу showtime_id. Фильтр по сеансу позволяет отсечь остальные разделы. Горячий сеанс по-прежнему попадает в один раздел. В демонстрации таблицы одного экземпляра не распределены по физическим узлам.
-
-Kafka запущена в KRaft с одним контроллером и одним брокером. Кворум контроллеров управляет метаданными кластера. При одном узле потеря этого узла останавливает Kafka. Для устойчивости к потере одного контроллера нужны три голосующих контроллера на независимых узлах, а данные топиков требуют отдельной репликации. За корректность продажи отвечает primary PostgreSQL. При недоступности primary запись должна завершаться ошибкой.
-
-В учебном режиме нет банковского списания, регистрации, лимитов на число гостевых сессий, автоматической очистки журнала команд или полноценной платформы мониторинга. Перед публичным запуском нужны защита от массового удержания мест, управление аккаунтами, политика хранения, резервные копии и протокол сверки платежей.
+Prometheus scrapes the API every five seconds. Grafana uses a provisioned, read-only viewer dashboard. Sales gauges refresh every ten seconds, independently of the scrape. The API limits Tomcat request threads to 48 to bound contention for ten primary database connections. Slow clients can still queue. A local connection acquisition failure returns 503 with a retry hint. See the [measurements](load.md) for the tested conditions.

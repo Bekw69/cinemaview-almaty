@@ -1,74 +1,46 @@
 # CinemaView Almaty
 
-Приложение для бронирования билетов в кино. Зритель удерживает места, сравнивает обзор с разных кресел, при желании меняет места и подтверждает заказ. Сервер сохраняет прежнюю бронь при конфликте, выпускает электронные билеты и ведёт статистику продаж.
+CinemaView lets a viewer hold a seat, see the screen from that seat in 3D and move to another seat before checkout. A failed move preserves the original reservation. The demo models one fictional Almaty cinema with 96 seats, five films and a rolling schedule in Almaty time. Payment is simulated.
 
-Афиша на Next.js показывает пять вымышленных фильмов. Локальный каталог содержит демонстрационный зал в Алматы с 96 креслами. Three.js строит его по координатам из API. Размеры приблизительные. Оплата учебная, деньги не списываются.
+## Run locally
 
-## Запуск
-
-Нужны JDK 21 и работающий Docker Desktop с Linux-контейнерами. Из корня репозитория в PowerShell выполните
+Install Docker Desktop with Linux containers and Docker Compose v2. From the repository root in PowerShell, run
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\backend.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\start.ps1
 ```
 
-Скрипт создаёт отсутствующий .env со случайным паролем, запускает PostgreSQL 18.7 и Kafka 4.2.0 в Docker, затем Spring Boot с обработчиками в одной JVM. При последующих запусках сохраняйте .env вместе с томом БД. Порты локальной среды — 8080 для API, 55432 для PostgreSQL и 59092 для Kafka. Можно выбрать другой HTTP-порт параметром -Port.
+The script creates a random local database password in an ignored `.env` on first launch. It keeps any existing configuration. On other platforms, copy `.env.example` to `.env`, replace the sample password and run `docker compose up -d --build --wait`. Leave previously initialized database credentials unchanged. The first build downloads dependencies.
 
-- [Проверка здоровья](http://127.0.0.1:8080/actuator/health)
-- [Кинотеатры](http://127.0.0.1:8080/api/cinemas)
-- [Сеансы](http://127.0.0.1:8080/api/showtimes?cinemaId=10000000-0000-0000-0000-000000000001)
-- [Метрики локального API](http://127.0.0.1:8080/actuator/prometheus)
+| Open | What to check |
+| --- | --- |
+| [CinemaView](http://127.0.0.1:3000) | Choose **Get tickets**, select a show and hold a seat |
+| [API health](http://127.0.0.1:8080/actuator/health) | Status UP |
+| [Sales](http://127.0.0.1:8080/api/analytics/sales) | Source, orders, seats sold and revenue in KZT |
+| [Grafana](http://127.0.0.1:3001/d/cinemaview) | Ten panels for API traffic, sales, latency and database connections |
+| [Prometheus targets](http://127.0.0.1:9090/targets) | The cinema target should be up |
 
-Для раздельного режима вместо общего запуска выполните в двух терминалах из корня проекта
+Allow the worker and dashboards to finish starting. Check `docker compose ps` and `docker compose logs --tail 50 api worker` if tickets stay pending. Stop with `docker compose down`. Named database and Kafka volumes survive this command. The standby takes a fresh copy on startup.
 
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\backend.ps1 -Action api
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\backend.ps1 -Action worker
-```
+## Try a booking
 
-Сначала запустите API, затем worker. В этом режиме можно остановить worker и показать накопление событий. Не запускайте параллельно общий режим, иначе у него останутся активные потребители. Ctrl+C завершает процесс в соответствующем терминале. Команда `docker compose --profile replica stop` останавливает инфраструктуру, сохраняя основные тома.
+Open a second private browser window on the same show. Hold a seat in the first window and watch the second map update. Preview the screen, choose **Change seats**, pick a replacement and save. The five-minute deadline stays fixed. Choose **Pay · Demo**, then reload and open **My tickets**. No money changes hands.
 
-## Веб-интерфейс
+## Participants
 
-Нужен Node.js 24. После запуска API в другом окне PowerShell из корня репозитория выполните
+The focus areas below summarize changes recorded under each GitHub account. Both participants should be able to explain the full booking path.
 
-```powershell
-Set-Location frontend
-npm.cmd ci
-npm.cmd run dev
-```
+| Participant | GitHub | Focus areas in the repository |
+| --- | --- | --- |
+| Kadylbek Beknazar | [Bekw69](https://github.com/Bekw69) | Initial architecture, PostgreSQL catalogue, concurrency safeguards, monitoring and load tests |
+| Pulatova Ayazhan | [ayazhan222](https://github.com/ayazhan222) | Booking and Kafka flow, web interface, 3D preview, container setup and project guide |
 
-Откройте [CinemaView](http://127.0.0.1:3000). У кнопки «Зал в 3D» общий ракурс. Для просмотра из кресла нажмите «Купить билет», выберите сеанс и места, затем «Забронировать». Вращайте камеру мышью, пальцем или стрелками. В заказе на несколько кресел переключайте ракурс кнопками с номерами мест. При замене выберите столько же мест и сохраните изменения. Оплата выпускает учебный QR-билет, код содержит идентификатор билета.
+## Engineering guide
 
-В браузере хранится список заказов. Гостевой ключ сохраняется в HttpOnly-cookie на 30 дней. Используйте один и тот же адрес и профиль браузера для повторного доступа. Удаление cookie приведёт к потере доступа. В режиме без WebGL остаётся 2D-схема. При смене порта API укажите переменную CINEMA_API с полным адресом до /api включительно перед запуском Next.js.
+- [Architecture and data flow](docs/architecture.md) covers Java 21, Spring Boot, jOOQ, Flyway, PostgreSQL, Kafka, Next.js and Three.js.
+- [Booking invariants](docs/booking-flow.md) and the [API contract](docs/api.md) explain ownership, retries and seat replacement.
+- [Defense walkthrough](docs/defense.md) includes reproducible checks and questions for both presenters.
+- [Load measurements](docs/load.md) record latency, contention and saturation.
+- [Requirements map](docs/requirements-audit.md), [backend guide](docs/learning/01-backend.md) and [remaining work](docs/roadmap.md) describe evidence and boundaries.
 
-Для проверки в папке frontend выполните
-
-```powershell
-npm.cmd run check
-npm.cmd run build
-npx.cmd playwright install chromium
-npm.cmd test
-```
-
-Браузерным тестам нужны запущенные Next.js на 127.0.0.1:3000, API, PostgreSQL, Kafka и обработчик билетов. Используйте локальный учебный каталог. Прогон оставляет один купленный билет и одну отменённую бронь. Для запуска собранного клиента вместо режима разработки выполните `npm.cmd start`.
-
-## Проверки backend
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\backend.ps1 -Action test
-```
-
-Тесты запускают отдельные PostgreSQL и Kafka через Testcontainers. Локальная БД приложения в них не участвует. Временное отключение Kafka во время теста сопровождается ожидаемой ошибкой отправки в журнале. Проверяйте итог Maven и отчёты Surefire.
-
-В работающем локальном приложении команда `python scripts/demo.py` воспроизводит конфликт двух пользователей, замену кресла и повтор подтверждения. Каждый запуск оставляет одну демопокупку и одну отменённую бронь. Нужен Python 3.
-
-## Материалы
-
-- [Контракт HTTP и SSE для фронтенда](docs/api.md)
-- [Архитектура и поток событий](docs/architecture.md)
-- [Как показать проверки на защите](docs/defense.md)
-- [Сверка с требованиями экзамена](docs/requirements-audit.md)
-- [Правила бронирования и 3D](docs/booking-flow.md)
-- [Первый этап разработки каталога](docs/learning/01-backend.md)
-- [План развития](docs/roadmap.md)
+This is a local teaching deployment. Loopback ports, guest sessions, a shared database and one Kafka broker are deliberate constraints. The standby supports reporting and does not promote itself. The hall geometry is approximate.

@@ -1,56 +1,11 @@
-# Порядок разработки
+# Boundaries and next steps
 
-Текущее состояние сверено в [аудите](requirements-audit.md). Готовы каталог, бронирование, демопокупка, обработчики Kafka, SSE и проверки на PostgreSQL. Клиентская часть включает 2D-схему и 3D-обзор демонстрационного зала. Следующий шаг — проверить соответствие реальному залу. Ниже сохранён исходный план развития.
+The current demo covers one synthetic hall, five movies, live inventory, guest holds, 3D preview, seat changes, simulated checkout and asynchronous tickets. See the [measurements](load.md) for observed capacity.
 
-## 1. Основа
+Before exposing a public service, address these issues in order.
 
-- Выбрать кинотеатр и зал, собрать разрешённые к использованию схему, размеры и изображения.
-- Зафиксировать совместимые версии Java, Spring Boot, Node.js и библиотек; добавить wrapper и lockfile.
-- Создать backend и frontend; настроить Docker Compose, проверки готовности и `.env.example`.
-- Создать миграции и начальные демонстрационные данные.
-
-Готовность: новый разработчик запускает среду по README; API читает данные настоящего PostgreSQL.
-
-## 2. Корректное бронирование
-
-- Реализовать получение сеансов и состояний мест.
-- Реализовать удержание нескольких мест, истечение срока, отмену и атомарную замену.
-- Добавить проверку владельца, версию брони и ключи идемпотентности.
-- Проверить гонки между клиентами на PostgreSQL через Testcontainers.
-
-Готовность: один победитель при конкуренции за место; неудачная замена сохраняет старое место.
-
-## 3. Первый пользовательский сценарий
-
-- Реализовать каталог и доступную 2D-схему.
-- Добавить таймер, замену кресла, демонстрационную оплату и страницу заказа.
-- Проверить браузерный сценарий и мобильную версию.
-
-Готовность: можно пройти покупку без ручных изменений в БД.
-
-## 4. События
-
-- Добавить outbox и Kafka.
-- Реализовать обработчик билетов и независимую проекцию статистики.
-- Проверить повторную доставку, остановку worker, сбой брокера и восстановление.
-- Добавить версии событий, ограниченные повторы и диагностику проблемных событий.
-
-Готовность: подтверждённый заказ переживает сбой; один билет на заказ после повторов; статистика восстанавливается из доступной истории без двойного учёта.
-
-## 5. 3D
-
-- Подготовить модель зала, систему координат и точки обзора.
-- Связать схему, кресла и камеру через общие идентификаторы.
-- Добавить сравнение мест, instancing, загрузку сцены по запросу и возврат к 2D.
-- Проверить обзор на реальных данных, производительность и работу на телефоне.
-
-Готовность: выбранное кресло соответствует камере и номеру в билете; статус точности модели явно указан.
-
-## 6. Проверяемое качество
-
-- Ввести CI: сборка, типы, статический анализ, интеграционные и браузерные проверки.
-- Добавить метрики, трассировку и нагрузочные сценарии с измеримыми порогами.
-- Проверить резервное копирование и восстановление; демонстрацию репликации описать отдельно от доступности всей системы.
-- Подготовить архитектуру, результаты проверок и инструкцию воспроизведения сбоев.
-
-Готовность: результаты подтверждены реальным запуском; известные ограничения и конфигурация среды указаны.
+1. Add authenticated accounts, token revocation, admission control and abuse protection across sessions. Restrict operational endpoints and isolate database roles.
+2. Measure a real cinema, verify screen and eye positions, check sight lines with the venue and license the programme artwork.
+3. Add a real payment provider with signed callbacks, reconciliation, cancellations and refunds.
+4. Use independent hosts, tested backups, fenced PostgreSQL failover, multiple Kafka brokers and a controller quorum. Rehearse recovery under sustained traffic.
+5. Evaluate an enforceable schema registry and binary event encoding if additional consumers need them. Define retention for commands, confirmations and quarantined records before deleting historical data.
